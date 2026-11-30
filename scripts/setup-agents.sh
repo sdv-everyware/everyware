@@ -1,7 +1,7 @@
 #!/bin/bash
 # Installs the hooks in every repository of the project that has them (scripts/git-hooks/): no
-# commit on main and no move of main except by feature.sh land, the project's author, nothing
-# private in a change, no AI attribution in a message; ui-lib also runs its scripts/check.sh.
+# commit on main and no move of main except by feature.sh land, the repository's own author, nothing
+# private in a change, the person's own rules for a message; ui-lib also runs its scripts/check.sh.
 #
 # What is installed is main's version of the hooks, copied into the repository's .git/hooks: a
 # hook is in force once it landed, the same on every branch, whatever a branch does to the files.
@@ -21,6 +21,15 @@ if [ ! -f "$words" ]; then
     printf '# One extended regex per line: what must never be in a commit of SDV EveryWare (a user\n# id, a work e-mail address). The pre-commit hook of every repository reads this file.\n' > "$words"
     chmod 600 "$words"
     echo "private words     $words written empty: add your own (one regex per line)"
+fi
+# What the person does not want in a commit message of their own (commit-msg reads it): the same
+# way, and empty as well.
+msgwords=${EVERYWARE_COMMIT_WORDS:-$HOME/.config/everyware/commit-words}
+if [ ! -f "$msgwords" ]; then
+    mkdir -p "$(dirname "$msgwords")"
+    printf '# One extended regex per line, matched without regard to case: what must never be in a\n# commit message of yours. The commit-msg hook of every repository reads this file.\n' > "$msgwords"
+    chmod 600 "$msgwords"
+    echo "commit words      $msgwords written empty: add your own (one regex per line)"
 fi
 for repo in "$TOP"/vendor/sdv-everyware/everyware "$TOP"/vendor/sdv-everyware/ui-lib "$TOP"/vendor/sdv-everyware/third_party/rust \
             "$TOP"/vendor/sdv-everyware/dnsproxyd "$TOP"/packages/services/display_safety/utils/*-app; do

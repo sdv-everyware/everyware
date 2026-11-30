@@ -241,7 +241,7 @@ bundles' log. Then:
 - [ ] the bundle's log shows it running from a cold boot; the data reaches the screen
 - [ ] docs: `docs/project/decisions.md` row, `docs/project/status.md`,
       `docs/solution/devices-and-dashboard.md` (which bundle drives which tile)
-- [ ] commits in `smarthome` (author `Daniel Georg <passenger6@gmail.com>`, no AI trailer)
+- [ ] commits in `smarthome` (the author set in the repository)
 
 A change lands through its own branch, a review by another agent and the user's word:
 `vendor/sdv-everyware/everyware/AGENTS.md`, "How a change lands" (`scripts/feature.sh` there).
