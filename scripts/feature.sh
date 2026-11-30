@@ -178,7 +178,7 @@ land)
         hook=$(git -C "$r" rev-parse --absolute-git-dir)/hooks/commit-msg   # the one the merge will run
         if [ -x "$hook" ]; then
             t=$(mktemp); echo "$msg" > "$t"
-            (cd "$r" && "$hook" "$t") || { rm -f "$t"; die "the summary is refused as a commit message"; }
+            (cd "$r" && GIT_EDITOR=: "$hook" "$t") || { rm -f "$t"; die "the summary is refused as a commit message"; }
             rm -f "$t"
         fi
     done

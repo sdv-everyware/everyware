@@ -108,7 +108,8 @@ cherry-pick, a revert, a reset, `branch -f`, a push into the repository).
   what is there that no review saw, and only after the user's decision either put `main` back or
   `feature.sh accept-main <repo>`.
 - **They guard against a mistake, not against intent.** `--no-verify` skips the checks of a
-  commit (the author, the private strings, the attribution) but not the guard of `main`;
+  commit (the author, the private strings, the person's rules for a message) but not the guard
+  of `main`;
   `EVERYWARE_LAND=1` gets past that guard; neither is used without the user's word.
 - **What no script here can know:** whether the reviewer was another agent, and whether the user
   said "land it". Both are rules.
@@ -149,17 +150,19 @@ In git:
   `main` is the user's decision.
 - **Read the staged diff before a commit:** bugs, claims that are not true, files of another
   session, anything private.
-- Author from local git configuration (`git config user.name` and `git config user.email`); no AI
-  attribution and no co-author trailer.
+- Author from the repository's own git configuration (`git config user.name` and
+  `git config user.email`, set in the repository). An agent never sets the author.
 - Nothing private in the history: no personal user id, no work e-mail address, no absolute path
   of a home or a mount, no Figma file key, no token. A Figma token is only ever exported by the
   user in their own shell.
 - Messages in English: what changed and why.
 
 The hooks in `scripts/git-hooks/` of each repository check the branch, the author, the private
-strings and the attribution: a commit that breaks them is refused. The private words of the
+strings and the message: a commit that breaks them is refused. The private words of the
 person (a user id, a work address) are not in the hook but in `~/.config/everyware/private-words`,
-outside git, one extended regex per line; `setup-agents.sh` writes the empty file, the person
-fills it. `vendor/sdv-everyware/everyware/scripts/setup-agents.sh`
+outside git, one extended regex per line: they are refused in a change, and in the author and
+the committer. What the person does not want in a commit message of their own is in
+`~/.config/everyware/commit-words`, the same way, matched without regard to case.
+`setup-agents.sh` writes the empty files, the person fills them. `vendor/sdv-everyware/everyware/scripts/setup-agents.sh`
 installs the hooks in every repository of the project (once per checkout, and after a hook
 changed; `feature.sh land` does that, `feature.sh status` says when a copy is old).

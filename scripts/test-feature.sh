@@ -14,6 +14,8 @@ trap 'rm -rf "$T"' EXIT
 export EVERYWARE_TOP=$T
 # (the person's own file of private words stays out of it: the test writes its own)
 export EVERYWARE_PRIVATE_WORDS=$T/private-words
+# (and the person's own rules for a commit message: the test adds one word below)
+export EVERYWARE_COMMIT_WORDS=$T/commit-words
 FS=$HERE/feature.sh
 EW=$T/vendor/sdv-everyware/everyware UI=$T/vendor/sdv-everyware/ui-lib A=$T/packages/services/display_safety/utils/a-app B=$T/packages/services/display_safety/utils/b-app
 fails=0
@@ -26,7 +28,7 @@ is()      { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1: '$2', expected '$3'"
 has()     { if [[ "$2" == *"$3"* ]]; then ok "$1"; else bad "$1: no '$3'" "$2"; fi; }
 mk() {   # a new repository as new-app.sh makes it: the hooks installed from its files, then the first commit
     mkdir -p "$1/scripts" && cp -r "$HERE/git-hooks" "$1/scripts/" && echo one > "$1/f.txt" &&
-        (cd "$1" && git init -q -b main && git config user.name 'Daniel Georg' && git config user.email passenger6@gmail.com &&
+        (cd "$1" && git init -q -b main && git config user.name 'A Person' && git config user.email person@example.com &&
          mkdir -p .git/hooks && cp scripts/git-hooks/* .git/hooks/ && chmod +x .git/hooks/* && git add -A && git commit -q -m first)
 }
 commit() { (cd "$1" && echo "$2" >> "${3:-f.txt}" && git add -A && git commit -q -m "$2"); }
@@ -41,6 +43,9 @@ is "setup-agents.sh wrote the file of private words, comments only" "$(grep -vc 
 is "the file of private words is the person's alone" "$(stat -c %a "$EVERYWARE_PRIVATE_WORDS")" 600
 echo "# a word" > "$EVERYWARE_PRIVATE_WORDS"; "$HERE/setup-agents.sh" >/dev/null
 is "setup-agents.sh does not write the file again" "$(cat "$EVERYWARE_PRIVATE_WORDS")" "# a word"
+is "setup-agents.sh wrote the file of the message rules, comments only" "$(grep -vc '^#' "$EVERYWARE_COMMIT_WORDS")" 0
+is "the file of the message rules is the person's alone" "$(stat -c %a "$EVERYWARE_COMMIT_WORDS")" 600
+echo 'Not-Wanted' >> "$EVERYWARE_COMMIT_WORDS"
 is "status has nothing to say about the guard of main" "$("$FS" status | grep ui-lib)" "vendor/sdv-everyware/ui-lib   on main"
 m0=$(head_of "$UI" main)
 refused "a commit on main" "no commits on main" commit "$UI" x
@@ -101,9 +106,21 @@ git -C "$UI" config --unset core.hooksPath
 refused "setup-agents.sh on a branch that changed a hook keeps main's hook" "main moves only through" git -C "$UI" branch -f main "$h1"
 git -C "$UI" checkout -q -- scripts/git-hooks/reference-transaction
 refused "a commit by another author" "the author is" git -C "$UI" -c user.email=someone@example.com commit -q --allow-empty -m x
-refused "a co-author trailer" "no AI attribution" git -C "$UI" commit -q --allow-empty -m "x
+git -C "$UI" config --unset user.email
+refused "a commit in a repository without an author of its own" "no author of its own" git -C "$UI" -c user.email=someone@example.com commit -q --allow-empty -m x
+git -C "$UI" config user.email person@example.com
+refused "a message with a word of the person's commit-words" "commit-msg: the message has something" git -C "$UI" commit -q --allow-empty -m "x
 
-Co-Authored-B""y: Someone <a@b.c>"
+Not-Wanted: here"
+passes "a message with a trailer that the person's commit-words does not list" git -C "$UI" commit -q --allow-empty -m "x
+
+Reviewed-by: Someone <a@b.c>"
+echo 'broken(' >> "$EVERYWARE_COMMIT_WORDS"
+refused "a line of commit-words that is no regex stops the commit" "does not take as an extended regex" git -C "$UI" commit -q --allow-empty -m x
+sed -i '/broken(/d' "$EVERYWARE_COMMIT_WORDS"
+echo 'person@example' >> "$EVERYWARE_PRIVATE_WORDS"
+refused "a private word in the author" "something private in the author" git -C "$UI" commit -q --allow-empty -m x
+echo "# a word" > "$EVERYWARE_PRIVATE_WORDS"
 
 echo "== the hooks: what keeps working"
 passes "a commit on a feature branch" commit "$UI" h2
@@ -161,7 +178,7 @@ refused "land of a blocked branch" "says blocked" "$FS" land one "a summary"
 commit "$UI" u2
 refused "land after a commit that was not reviewed" "changed after its review" "$FS" land one "a summary"
 "$FS" reviewed one ok >/dev/null
-refused "land with an attribution in the summary" "refused as a commit message" "$FS" land one "x Co-Authored-B""y: a <a@b.c>"
+refused "land with a word of the person's commit-words in the summary" "refused as a commit message" "$FS" land one "x Not-Wanted: a"
 is "nothing landed by the refused land" "$(git -C "$UI" log --oneline main | wc -l)" 1
 echo dirt >> "$A/f.txt"
 refused "land with uncommitted changes" "uncommitted" "$FS" land one "a summary"
@@ -212,7 +229,7 @@ git -C "$UI" switch -q main 2>/dev/null; EVERYWARE_LAND=1 git -C "$UI" branch -q
 "$FS" reviewed five ok >/dev/null; "$FS" land five "one hook less" >/dev/null
 [ ! -e "$A/.git/hooks/pre-merge-commit" ] && ok "a hook that left main is removed from the installed ones" || bad "a removed hook stays installed"
 M=$T/packages/services/display_safety/utils/m-app
-(mkdir -p "$M/scripts" && cp -r "$HERE/git-hooks" "$M/scripts/" && cd "$M" && git init -q -b master && git config user.name 'Daniel Georg' && git config user.email passenger6@gmail.com && git add -A && git commit -q -m first)
+(mkdir -p "$M/scripts" && cp -r "$HERE/git-hooks" "$M/scripts/" && cd "$M" && git init -q -b master && git config user.name 'A Person' && git config user.email person@example.com && git add -A && git commit -q -m first)
 "$HERE/setup-agents.sh" >/dev/null
 git -C "$M" branch -m main
 is "no false alarm in a repository that got its main after the installation" "$("$FS" status | grep m-app)" "packages/services/display_safety/utils/m-app   on main"
