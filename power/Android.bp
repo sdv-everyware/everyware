@@ -20,7 +20,7 @@ package {
 rust_binary {
     name: "android.hardware.power-service.everyware",
     relative_install_path: "hw",
-    init_rc: ["everyware-power.rc"],
+    required: ["android.hardware.power-service.everyware.rc"],
     vintf_fragments: ["everyware-power.xml"],
     vendor: true,
     srcs: ["src/main.rs"],
@@ -31,6 +31,21 @@ rust_binary {
         "liblog_rust",
         "liblogger",
     ],
+}
+
+// The init file of the service, in the directory of init files that every product imports
+// (/vendor/etc/init/everyware): the products have a root init of their own, which reads no
+// file it does not import. It is a module of its own because it carries the override. A device
+// has one Power HAL: where a board's product names AOSP's example service, this one is
+// installed in its place. The override of a Rust binary does not reach the packaging of an
+// image; the one of this module does.
+prebuilt_etc {
+    name: "android.hardware.power-service.everyware.rc",
+    src: "everyware-power.rc",
+    filename_from_src: true,
+    sub_dir: "init/everyware",
+    vendor: true,
+    overrides: ["android.hardware.power-service.example"],
 }
 
 // The rules of the service, without the system: they run on the host.

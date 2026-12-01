@@ -55,6 +55,9 @@ struct State {
     clients: HashMap<i32, Client>,
     /// The minimum of speed every thread has now, where it is more than nothing.
     given: HashMap<i32, u32>,
+    /// The minimum a thread had set for itself when the service first gave it speed. It gets
+    /// no less from the service, and gets it back when the service takes its own away.
+    own: HashMap<i32, u32>,
     last_session: i64,
 }
 
@@ -73,16 +76,24 @@ impl State {
                 .inspect_err(|error| log::debug!("thread {thread}: speed {speed}: {error}"))
                 .is_ok()
         };
+        let own = &mut self.own;
         self.given.retain(|thread, _| {
             let still_wanted = wanted.contains_key(thread);
             if !still_wanted {
-                give(*thread, 0);
+                give(*thread, own.remove(thread).unwrap_or(0));
             }
             still_wanted
         });
         for (thread, speed) in wanted {
-            if self.given.get(&thread) != Some(&speed) && give(thread, speed) {
+            let had = *own.entry(thread).or_insert_with(|| threads::min_speed(thread).unwrap_or(0));
+            let speed = speed.max(had);
+            if self.given.get(&thread) == Some(&speed) {
+                continue;
+            }
+            if give(thread, speed) {
                 self.given.insert(thread, speed);
+            } else {
+                own.remove(&thread);
             }
         }
         self.clients.values().filter_map(|client| client.next_change(now)).min()

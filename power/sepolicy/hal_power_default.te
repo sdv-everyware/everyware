@@ -1,0 +1,8 @@
+# The platform's Power HAL runs in AOSP's domain for a Power HAL. Its clients tell it of a touch
+# and of the time their frames take, and it sets the minimum of CPU speed of their threads
+# (sched_setattr, uclamp.min): of the threads of its clients, and of no other process. It reads
+# the minimum a thread has set for itself first, so that the thread keeps it.
+allow hal_power_default self:capability sys_nice;
+allow hal_power_default hal_power_client:process { getsched setsched };
+# a session names threads: the service looks whether they are the caller's (/proc/<pid>/task/<tid>)
+allow hal_power_default hal_power_client:dir { search getattr };
