@@ -31,7 +31,8 @@ if [ ! -f "$msgwords" ]; then
     chmod 600 "$msgwords"
     echo "commit words      $msgwords written empty: add your own (one regex per line)"
 fi
-for repo in "$TOP"/vendor/sdv-everyware/everyware "$TOP"/vendor/sdv-everyware/ui-lib "$TOP"/vendor/sdv-everyware/third_party/rust \
+for repo in "$TOP"/vendor/sdv-everyware/everyware "$TOP"/vendor/sdv-everyware/ui-lib "$TOP"/vendor/sdv-everyware/perf-overlay \
+            "$TOP"/vendor/sdv-everyware/third_party/rust \
             "$TOP"/vendor/sdv-everyware/dnsproxyd "$TOP"/packages/services/display_safety/utils/*-app; do
     [ -d "$repo/.git" ] || continue
     name=${repo#"$TOP"/}
