@@ -1,8 +1,9 @@
 #!/bin/bash
 # A change lands in three steps: its own branch, a review by another agent, the user's word.
 # This script does the mechanical part in the repositories of the project (everyware, ui-lib,
-# third_party/rust, dnsproxyd, the apps); AGENTS.md of everyware, "How a change lands", has the
-# rules. A repository is named by its folder: everyware, ui-lib, rust, dnsproxyd, <app>-app.
+# perf-overlay, third_party/rust, dnsproxyd, the apps); AGENTS.md of everyware, "How a change lands", has the
+# rules. A repository is named by its folder: everyware, ui-lib, perf-overlay, rust, dnsproxyd,
+# <app>-app.
 #
 #   feature.sh start <name> <repo>...    # branch feature/<name> off main in these repositories;
 #                                        # again later for one more. Refuses a repository that
@@ -27,7 +28,8 @@ TOP=${EVERYWARE_TOP:-$(cd "$(dirname "$0")/../../../.." && pwd)}
 die() { echo "feature.sh: $*" >&2; exit 1; }
 repos() {
     local r
-    for r in "$TOP"/vendor/sdv-everyware/everyware "$TOP"/vendor/sdv-everyware/ui-lib "$TOP"/vendor/sdv-everyware/third_party/rust \
+    for r in "$TOP"/vendor/sdv-everyware/everyware "$TOP"/vendor/sdv-everyware/ui-lib "$TOP"/vendor/sdv-everyware/perf-overlay \
+             "$TOP"/vendor/sdv-everyware/third_party/rust \
              "$TOP"/vendor/sdv-everyware/dnsproxyd "$TOP"/packages/services/display_safety/utils/*-app; do
         [ -d "$r/.git" ] && echo "$r"
     done

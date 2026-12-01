@@ -14,6 +14,7 @@ Read this file, then the `AGENTS.md` nearest to your change, then the skill for 
 |---|---|---|
 | `vendor/sdv-everyware/everyware` | service bundles, the catalog, the product, the docs (`docs/`), the Figma tools (`design/figma/`), scripts | this file |
 | `vendor/sdv-everyware/ui-lib` | the UI library: components and nothing else | `vendor/sdv-everyware/ui-lib/AGENTS.md` |
+| `vendor/sdv-everyware/perf-overlay` | the performance overlay: a box with frames a second, CPU time and memory that an app puts on top of its screen | `vendor/sdv-everyware/perf-overlay/README.md` |
 | `packages/services/display_safety/utils/<name>-app` | one app each (smarthome, hub, tv, pairs, ...): its code, its design, its content; `template-app` is the template a new app is copied from | the app's `AGENTS.md` |
 | `vendor/sdv-everyware/third_party/rust` | vendored Rust crates (rs-matter) | |
 | `vendor/sdv-everyware/dnsproxyd` | the DNS proxy for the bundles | |
@@ -86,7 +87,8 @@ $FS accept-main <repo>                # main was moved another way and the user 
   shared. `start` refuses a repository that has another feature open, and `feature.sh status`
   lists every open feature; do not switch a branch another session works on.
 
-What the process covers: `everyware`, `ui-lib`, `third_party/rust`, `dnsproxyd` and the apps
+What the process covers: `everyware`, `ui-lib`, `perf-overlay`, `third_party/rust`, `dnsproxyd` and
+the apps
 (`feature.sh` and the hooks). In the other repositories of the tree a change of ours goes the
 same way by hand: a branch off that repository's base branch, the review, the user's word.
 
