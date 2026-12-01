@@ -46,6 +46,22 @@ pub fn is_thread_of(thread: i32, pid: i32) -> bool {
     fs::metadata(format!("/proc/{pid}/task/{thread}")).is_ok()
 }
 
+/// Returns the minimum of speed that `thread` has now: 0 unless somebody has set one.
+pub fn min_speed(thread: i32) -> io::Result<u32> {
+    let mut attr = SchedAttr::default();
+    let size = std::mem::size_of::<SchedAttr>() as u32;
+    // SAFETY: `attr` is a `struct sched_attr` of `size` bytes and lives through the call; the
+    // kernel writes no more than `size` bytes into it.
+    let result = unsafe {
+        libc::syscall(libc::SYS_sched_getattr, thread, &mut attr as *mut SchedAttr, size, 0u32)
+    };
+    if result == 0 {
+        Ok(attr.sched_util_min)
+    } else {
+        Err(io::Error::last_os_error())
+    }
+}
+
 /// Sets the minimum of speed of `thread`, 0 (none) to 1024 (all of the fastest CPU). The
 /// policy and the priority of the thread stay as they are.
 pub fn set_min_speed(thread: i32, speed: u32) -> io::Result<()> {

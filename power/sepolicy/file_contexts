@@ -1,0 +1,2 @@
+# the platform's Power HAL, in AOSP's domain for a Power HAL (hal_power_default.te)
+/vendor/bin/hw/android\.hardware\.power-service\.everyware  u:object_r:hal_power_default_exec:s0

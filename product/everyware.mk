@@ -13,6 +13,15 @@ PRODUCT_PACKAGES += \
     com.everyware.system \
     service_bundle_contexts
 
+# The platform's Power HAL (power/): the apps on harry tell it of a touch and of the time their
+# frames take, and it gives their threads CPU speed while they need it. One service for every
+# device. Where a board's product names AOSP's example service as a module, this one takes its
+# place (overrides in power/Android.bp); a product with the example's APEX has to drop that
+# itself. From its board layer the product needs: power/sepolicy among its vendor policy
+# folders, hal_client_domain(<domain>, hal_power) for the domain of every app on harry, and a
+# root init that imports /vendor/etc/init/everyware.
+PRODUCT_PACKAGES += android.hardware.power-service.everyware
+
 # The browser of the panel (docs/project/browser.md) is experimental and off by default: it
 # runs WPE WebKit from a Debian root, entered as root, without WebKit's sandbox, and nothing on
 # the dashboard opens a page in it. Turn it on with EVERYWARE_EXPERIMENTAL_BROWSER=true (in the environment or
