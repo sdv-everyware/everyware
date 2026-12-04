@@ -23,8 +23,8 @@ rust_library {
         // the device's settings as user_preferences reports them (IScreenLink.publishSettings)
         "libuser_preferences_api_stable",
     ],
-    // the apps are vendor binaries (the panel a vendor APEX)
-    vendor_available: true,
+    // the apps are product binaries (the panel a product APEX), beside the renderer
+    product_available: true,
     apex_available: [
         "//apex_available:platform",
         "//apex_available:anyapex",
