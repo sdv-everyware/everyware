@@ -2,7 +2,7 @@
 # deploy-bundle.sh -- put a service bundle's APEX onto the RB3 or Cuttlefish and reboot it.
 #
 # A bundle (bundles/<name>) is the APEX com.everyware.<name>, built into the product image
-# (product/everyware.mk), the panel the APEX com.everyware.smarthome (a /vendor APEX). Between
+# (product/everyware.mk), the panel the APEX com.everyware.smarthome (a /product APEX). Between
 # flashes or full VM rebuilds, a rebuilt APEX goes to /product/apex (or /vendor/apex) of the
 # target; apexd activates it at the next boot, so the target reboots. The APEX that was there is
 # kept on the target as /data/local/tmp/apex-backup/com.everyware.<name>.apex.<timestamp>.
@@ -123,8 +123,8 @@ case "$TARGET" in
 esac
 
 PRODUCT_OUT="$TREE/$OUT_NAME/target/product/$PRODUCT"
-# A bundle is a /product APEX; the panel (com.everyware.smarthome) is a /vendor one. The
-# partition of each APEX is where the build put it.
+# A bundle is a /product APEX, and so is the panel (com.everyware.smarthome) on Android 17 QPR2;
+# an older image has the panel in /vendor. The partition of each APEX is where the build put it.
 part_of() { [ -f "$PRODUCT_OUT/vendor/apex/com.everyware.$1.apex" ] && echo vendor || echo product; }
 
 if [ -z "${SERIAL:-}" ]; then

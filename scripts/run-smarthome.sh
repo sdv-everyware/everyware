@@ -226,14 +226,14 @@ echo ">> touch mapped to $TOUCH_SIZE"
 # On an image with the panel APEX the dev build stands in for the service smarthome, so it
 # runs as the service does (the APEX's init rc): the Wayland zones in the runtime directory,
 # where the browser (everyware-browser.sh) and camera (camera_app) find the socket and FIFOs.
-# On Cuttlefish, smarthome_app checks ro.vendor.everyware.zone_plane=false and keeps zone planes off.
+# On Cuttlefish, smarthome_app checks ro.everyware.zone_plane=false and keeps zone planes off.
 SERVICE=""
 if [ -n "$(A shell getprop init.svc.smarthome | tr -d '\r')" ]; then
-  RUN=/data/vendor/everyware/run
+  RUN=/data/everyware/run
   SERVICE="XDG_RUNTIME_DIR=$RUN HAR_BROWSER_FIFO=$RUN/har-browser-open HAR_BROWSER_EVENTS=$RUN/har-browser-events"
   # the service's override directory: the look chosen in the settings is kept there, and
   # without it the panel has one look
-  ZONES="--override-path /data/vendor/everyware/smarthome --wayland-zones --zone-plane"
+  ZONES="--override-path /data/everyware/smarthome --wayland-zones --zone-plane"
 fi
 
 # log.tag INFO: the image has none, harry would log VERBOSE.
