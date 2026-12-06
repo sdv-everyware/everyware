@@ -164,7 +164,7 @@ if [ "$MODE" = "all" ]; then
   echo ">> build smarthome_app ($ENV_SH: lunch $PRODUCT, OUT_DIR=$OUT_NAME)"
   # the APEX variant, the one pushed below: `m smarthome_app` builds only the platform
   # variant, and the APEX one stays as it was (a dev run of an old binary)
-  VARIANT=$(ls -td "$TREE/$OUT_NAME"/soong/.intermediates/packages/services/display_safety/utils/smarthome-app/smarthome_app/android_vendor_${ARCH}_*_apex* 2>/dev/null | head -1)
+  VARIANT=$(ls -td "$TREE/$OUT_NAME"/soong/.intermediates/packages/services/display_safety/utils/smarthome-app/smarthome_app/android_product_${ARCH}_*_apex* 2>/dev/null | head -1)
   TARGET_MOD=${VARIANT:+${VARIANT#$TREE/}/smarthome_app}
   ( cd "$TREE" && export OUT_DIR="$OUT_NAME" && source "$ENV_SH" >/dev/null \
       && m ${TARGET_MOD:-com.everyware.smarthome} ) || { echo "!! build failed" >&2; exit 1; }
@@ -190,7 +190,7 @@ fi
 # The APEX variant: it links the APEX's own gRPC (libgrpc++-1.72.2.so). The platform variant
 # (android_<arch>_*) links /system's libgrpc++.so; next to the APEX libraries both load and
 # gRPC aborts at start ("Metric name ... has already been registered").
-BIN=$(ls -t "$TREE/$OUT_NAME"/soong/.intermediates/packages/services/display_safety/utils/smarthome-app/smarthome_app/android_vendor_${ARCH}_*_apex*/smarthome_app 2>/dev/null | head -1)
+BIN=$(ls -t "$TREE/$OUT_NAME"/soong/.intermediates/packages/services/display_safety/utils/smarthome-app/smarthome_app/android_product_${ARCH}_*_apex*/smarthome_app 2>/dev/null | head -1)
 [ -n "$BIN" ] || { echo "!! smarthome_app not built: $0 --target $TARGET all" >&2; exit 1; }
 echo ">> binary: $BIN ($(date -r "$BIN" +%m-%d_%H:%M))"
 
@@ -226,14 +226,14 @@ echo ">> touch mapped to $TOUCH_SIZE"
 # On an image with the panel APEX the dev build stands in for the service smarthome, so it
 # runs as the service does (the APEX's init rc): the Wayland zones in the runtime directory,
 # where the browser (everyware-browser.sh) and camera (camera_app) find the socket and FIFOs.
-# On Cuttlefish, smarthome_app checks ro.vendor.everyware.zone_plane=false and keeps zone planes off.
+# On Cuttlefish, smarthome_app checks ro.everyware.zone_plane=false and keeps zone planes off.
 SERVICE=""
 if [ -n "$(A shell getprop init.svc.smarthome | tr -d '\r')" ]; then
-  RUN=/data/vendor/everyware/run
+  RUN=/data/everyware/run
   SERVICE="XDG_RUNTIME_DIR=$RUN HAR_BROWSER_FIFO=$RUN/har-browser-open HAR_BROWSER_EVENTS=$RUN/har-browser-events"
   # the service's override directory: the look chosen in the settings is kept there, and
   # without it the panel has one look
-  ZONES="--override-path /data/vendor/everyware/smarthome --wayland-zones --zone-plane"
+  ZONES="--override-path /data/everyware/smarthome --wayland-zones --zone-plane"
 fi
 
 # log.tag INFO: the image has none, harry would log VERBOSE.

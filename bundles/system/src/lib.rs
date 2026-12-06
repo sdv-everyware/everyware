@@ -430,7 +430,7 @@ mod property {
     /// PROP_VALUE_MAX of <sys/system_properties.h>.
     const VALUE_MAX: usize = 92;
 
-    extern "C" {
+    unsafe extern "C" {
         fn __system_property_get(name: *const c_char, value: *mut c_char) -> c_int;
         fn __system_property_set(name: *const c_char, value: *const c_char) -> c_int;
     }

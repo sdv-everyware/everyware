@@ -9,8 +9,8 @@ example, the way HAR starts its own reference app (`harry`).
 
 ```mermaid
 flowchart LR
-    subgraph APEX["com.everyware.smarthome (vendor APEX, /vendor/apex)"]
-        BIN["bin/smarthome_app<br/>vendor_harplatform_exec"]
+    subgraph APEX["com.everyware.smarthome (product APEX, /product/apex)"]
+        BIN["bin/smarthome_app<br/>harplatform_exec"]
         LIB["lib64/<br/>libimpeller, libgbm, libdrm,<br/>libgrpc++, libtinyalsav2 …"]
         DCF["etc/smarthome/smarthome.dcf<br/>the design"]
         RC["etc/com.everyware.smarthome.init.rc"]
@@ -19,14 +19,14 @@ flowchart LR
     RC -- "service smarthome" --> BIN
     BIN -- "links" --> LIB
     BIN -- "reads" --> DCF
-    OVR["/data/vendor/everyware/smarthome/<br/>smarthome.dcf (optional)"] -. "wins when present" .-> BIN
+    OVR["/data/everyware/smarthome/<br/>smarthome.dcf (optional)"] -. "wins when present" .-> BIN
 ```
 
 | Piece | Where (tree) | What it is for |
 |---|---|---|
 | the APEX | `packages/services/display_safety/utils/smarthome-app/apex/Android.bp` | one file with the binary, the libraries it links, the design and the init script; installed and updated as a whole |
 | the init script | `apex/init.smarthome.rc` | the service `smarthome` and the trigger that starts it |
-| the SELinux labels | `apex/file_contexts` | the binary in HAR's UI process domain `vendor_harplatform` |
+| the SELinux labels | `apex/file_contexts` | the binary in HAR's UI process domain `harplatform` |
 | the product | `device/rb3/sdv_media_db845c/sdv_media_db845c.mk` | `PRODUCT_PACKAGES += com.everyware.smarthome`; HAR's own app is not in the image |
 | the domain | `packages/services/display_safety/service/product/sepolicy/harplatform.te` (the board's `BoardConfig.mk` adds it to `BOARD_VENDOR_SEPOLICY_DIRS`) | what the UI process may do: DRM, GPU, input, audio, its sockets |
 
@@ -35,7 +35,7 @@ flowchart LR
 ```
 service smarthome /apex/com.everyware.smarthome/bin/smarthome_app \
         --data-path /apex/com.everyware.smarthome/etc/smarthome \
-        --override-path /data/vendor/everyware/smarthome \
+        --override-path /data/everyware/smarthome \
         --document-id smarthome.dcf \
         --touch-size 1920x1080
     class main
@@ -45,8 +45,8 @@ service smarthome /apex/com.everyware.smarthome/bin/smarthome_app \
     updatable
 
 on property:apex.all.ready=true
-    mkdir /data/vendor/everyware 0770 root graphics
-    mkdir /data/vendor/everyware/smarthome 0770 root graphics
+    mkdir /data/everyware 0770 root graphics
+    mkdir /data/everyware/smarthome 0770 root graphics
     start smarthome
 ```
 
@@ -54,7 +54,7 @@ on property:apex.all.ready=true
 |---|---|
 | `/apex/com.everyware.smarthome/bin/smarthome_app` | the binary in the APEX; the libraries next to it in `lib64/` (the APEX's linker namespace), so the app needs no `LD_LIBRARY_PATH` |
 | `--data-path …/etc/smarthome` | the design that came with the APEX |
-| `--override-path /data/vendor/everyware/smarthome` | a design pushed there wins (a test of a new fetch without a new APEX) |
+| `--override-path /data/everyware/smarthome` | a design pushed there wins (a test of a new fetch without a new APEX) |
 | `--touch-size 1920x1080` | the RB3's HDMI touch reports 0..32767; the app maps it to the display's pixels |
 | `class main` | the class of the device's daemons |
 | `user root` | as HAR's harry: the UI process is the display's DRM master and opens the touch device |
@@ -63,7 +63,7 @@ on property:apex.all.ready=true
 | no `oneshot` | init restarts it when it ends (`restart_period`, 5 s by default); only a `critical` service makes init reboot the device after four crashes in four minutes, the panel is not one |
 | `updatable` | a service an APEX may define and a newer APEX may replace (init refuses to let an APEX's script redefine a service without it) |
 | `on property:apex.all.ready=true` | apexd has mounted every APEX: the binary, its libraries and its design are there |
-| `mkdir /data/vendor/everyware/smarthome` | the place for a design pushed for a test |
+| `mkdir /data/everyware/smarthome` | the place for a design pushed for a test |
 | `start smarthome` | the service starts; the first frame follows once the design is loaded |
 
 The trigger needs no property of its own: a product that has the APEX has the panel. HAR's APEX
@@ -80,10 +80,10 @@ sequenceDiagram
     participant D as DashboardServiceBundle
     K->>I: first stage (the display driver is in it: /dev/dri/card0)
     I->>A: start apexd
-    A->>A: mount /vendor/apex/com.everyware.smarthome.apex at /apex/com.everyware.smarthome
+    A->>A: mount /product/apex/com.everyware.smarthome.apex at /apex/com.everyware.smarthome
     A->>I: apex.all.ready=true
     I->>I: parse /apex/*/etc/*.rc (the service smarthome)
-    I->>S: start smarthome (root, vendor_harplatform)
+    I->>S: start smarthome (root, harplatform)
     S->>S: load the design, open card0 (DRM master), the GPU, the touch device
     S->>S: first frame (the design as fetched)
     D-->>S: weather, agenda, Wi-Fi (each as soon as its bundle has read it)
@@ -112,42 +112,49 @@ smarthome_app ──links──► lib64/ of the APEX (libimpeller, libgbm, libd
 
 ## The SELinux domain
 
-The binary is labelled `vendor_harplatform_exec` (`apex/file_contexts`), so init runs it in
-`vendor_harplatform`, the domain HAR defines for its own UI process. A harry app is the same
-kind of process: renderer, display, touch. The domain is a vendor domain, so the APEX is a
-vendor APEX (`vendor: true`); its libraries are `vendor_harplatform_lib_file`.
+The binary is labelled `harplatform_exec` (`apex/file_contexts`), so init runs it in
+`harplatform`, the domain HAR defines for its own UI process. A harry app is the same kind of
+process: renderer, display, touch. The domain is a platform domain (`coredomain`) on the product
+partition, as HAR's renderer is, so the APEX is a product APEX (`product_specific: true`); its
+libraries are `harplatform_lib_file`. The board product adds Google's policy folder
+`device/google/sdv/sdv_media_base/har_sample/sepolicy/product` to `PRODUCT_PRIVATE_SEPOLICY_DIRS`,
+as Google's `sample_harry.mk` does, without Google's harry APEX.
 
 | May | From |
 |---|---|
-| the GPU (`gpu_device`), the display (`graphics_device`) | `harplatform.te` |
-| input devices, audio devices, video devices | `harplatform.te` |
-| its own sockets, vendor data files | `harplatform.te` |
-| be started by init (`init_daemon_domain`) | `harplatform.te` |
+| the GPU (`gpu_device`), the display (`graphics_device`), the GPU driver (`same_process_hal_file`) | Google's `harplatform.te` |
+| audio devices, video devices | Google's `harplatform.te` |
+| be started by init (`init_daemon_domain`) | Google's `harplatform.te` |
+| its data directory `/data/everyware` (`everyware_data_file`) | the board's `sepolicy/product/harplatform.te` |
+| the screen link, the Power HAL, the camera's and the game's sockets | the board's `sepolicy/product/harplatform.te` |
+| the panel's switches `ro.everyware.*` (`everyware_config_prop`) | the board's `sepolicy/product/property.te` |
 
-A product whose panel needs less (no audio, no camera) gets a domain of its own: the same file
-with fewer rules, and the label in `file_contexts`.
+The screen link it serves is declared in the APEX's VINTF fragment (`etc/vintf`), which a product
+APEX adds to the framework manifest.
 
 ## Other processes of the panel: the browser, the camera, the game
 
 Three processes show in zones of the panel: each a Wayland client of the panel's socket
-`har-display` in its runtime directory `/data/vendor/everyware/run` (0750 root:oem_2900, the
+`har-display` in its runtime directory `/data/everyware/run` (0750 root:oem_2900, the
 socket root's alone), so each runs as root. init starts them when the panel runs
 (`on property:init.svc.smarthome=running`). Both the RB3 and Cuttlefish boot with
 `androidboot.init_rc`, so init reads only the root init and its imports: `device-rb3`'s
 `init.sdv_media.rc` and `device-cf`'s `init.sdv_media_everyware_cf.rc` import the directory
-`/vendor/etc/init/everyware`, where the camera's and the game's services are installed; the
+`/product/etc/init/everyware`, where the camera's and the game's services are installed; the
 browser has a root init of its own (`init.sdv_media.browser.rc` on RB3,
-`init.sdv_media_everyware_cf.browser.rc` on Cuttlefish). Each board product defines the domains
-in its `sepolicy/vendor` and the panel's side in its `vendor_harplatform.te`.
+`init.sdv_media_everyware_cf.browser.rc` on Cuttlefish). Each board product defines the camera's and
+the game's domains in its `sepolicy/product` (platform domains: the binaries are on the product
+partition) and the panel's side in its `sepolicy/product/harplatform.te`.
 
 | Process | Init service | Starts | SELinux domain | May |
 |---|---|---|---|---|
 | the browser (`scripts/everyware-browser.sh`: Cog in a Debian root) | `everyware_browser` (`product/everyware_browser.rc`), oneshot: the script keeps its children | with `EVERYWARE_EXPERIMENTAL_BROWSER=true` (everyware.mk) | `everyware_browser` (permissive while its rules are collected) | `/proc/net/unix`; the rest as the denials show |
-| the camera (camera-app: a USB webcam in the camera tile and the full view) | `everyware_camera` (camera-app's `product/everyware_camera.rc`), root, group camera, started again when it ends | always on RB3 and Cuttlefish (camera-app's `product/camera.mk`) | `everyware_camera` | `/dev/video*` and sysfs to find the camera; the GPU's render node; its design in `/vendor/etc/camera-app`; the panel's socket; its control socket `har-camera` (`everyware_camera_socket`), which the panel connects to; `setsched` for its decode thread; no network |
-| the game (doom-app: DOOM in a dialog) | `everyware_game` (doom-app's `product/everyware_game.rc`), root, started again when it ends | with `EVERYWARE_GAME=true` (doom-app's `product/doom.mk`) | `everyware_game` | the panel's socket (its picture in wl_shm memory the panel maps); its keys' FIFO `har-game-keys` (`everyware_game_fifo`), which the panel writes; the WAD in `/vendor/etc/doom`; its data in `/data/vendor/everyware/doom` (`everyware_game_data_file`); no GPU, no network |
+| the camera (camera-app: a USB webcam in the camera tile and the full view) | `everyware_camera` (camera-app's `product/everyware_camera.rc`), root, group camera, started again when it ends | always on RB3 and Cuttlefish (camera-app's `product/camera.mk`) | `everyware_camera` | `/dev/video*` and sysfs to find the camera; the GPU's render node; its design in `/product/etc/camera-app`; the panel's socket; its control socket `har-camera` (`everyware_camera_socket`), which the panel connects to; `setsched` for its decode thread; no network |
+| the game (doom-app: DOOM in a dialog) | `everyware_game` (doom-app's `product/everyware_game.rc`), root, started again when it ends | with `EVERYWARE_GAME=true` (doom-app's `product/doom.mk`) | `everyware_game` | the panel's socket (its picture in wl_shm memory the panel maps); its keys' FIFO `har-game-keys` (`everyware_game_fifo`), which the panel writes; the WAD in `/product/etc/doom`; its data in `/data/vendor/everyware/doom` (`everyware_game_data_file`); no GPU, no network |
 
-The camera's and the game's binaries are on the vendor partition (`/vendor/bin`), where the
-board's `file_contexts` labels them; the game's WAD is in `/vendor/etc/doom`. Each ends or waits
+The camera's and the game's binaries are on the product partition (`/product/bin`), beside the
+panel, where the board's `sepolicy/product/file_contexts` labels them; the game's WAD is in
+`/product/etc/doom`. Each ends or waits
 when the panel goes away: the camera ends and init starts it again (harry's zone client does not
 connect again), the game waits for the panel and reaches it again.
 
@@ -158,11 +165,6 @@ adb shell 'getprop | grep -E "init.svc.(everyware_|smarthome)"; ps -AZ | grep -E
 adb shell 'dmesg | grep avc | grep -E "everyware_(camera|game)"'
 ```
 
-A clean start logs two denials of the camera and nothing else: `getattr` on `/system/etc/aconfig`
-and on `/system/etc/perfetto`, the libraries' look at the platform's flag and tracing
-configuration. Their types are private to the platform's policy, so the board's vendor policy
-can neither allow nor silence them; the camera does not need either directory.
-
 ## Updating and developing
 
 A product's update goes through the SDV Update Manager, with a rollback when the new version
@@ -172,9 +174,9 @@ development's way (the scripts ask the connected device which target it is, `--t
 
 | What | How | Reboot |
 |---|---|---|
-| a new version, installed for development | `scripts/deploy-bundle.sh [--target cf] smarthome` (the APEX over the image's in `/vendor/apex`, remount) | yes: apexd mounts APEXes at boot |
-| a new design only | `adb push smarthome.dcf /data/vendor/everyware/smarthome/` and `adb shell restart smarthome` | no |
-| back to the APEX's design | `adb shell rm /data/vendor/everyware/smarthome/smarthome.dcf` and `restart smarthome` | no |
+| a new version, installed for development | `scripts/deploy-bundle.sh [--target cf] smarthome` (the APEX over the image's in `/product/apex`, remount) | yes: apexd mounts APEXes at boot |
+| a new design only | `adb push smarthome.dcf /data/everyware/smarthome/` and `adb shell restart smarthome` | no |
+| back to the APEX's design | `adb shell rm /data/everyware/smarthome/smarthome.dcf` and `restart smarthome` | no |
 | a development build | `scripts/run-smarthome.sh [--target cf]` (stops the service, runs the build from `/data/local/tmp`) | no |
 | back to the installed panel | `scripts/run-smarthome.sh [--target cf] stop` (`start smarthome`) | no |
 
@@ -184,7 +186,7 @@ flowchart LR
         RUN["run-smarthome.sh"] -- "stop smarthome" --> X["/data/local/tmp/smarthome_app"]
     end
     subgraph installed["installed"]
-        DEP["deploy-bundle.sh smarthome"] -- "/vendor/apex + reboot" --> SVC["service smarthome"]
+        DEP["deploy-bundle.sh smarthome"] -- "/product/apex + reboot" --> SVC["service smarthome"]
     end
     X -- "run-smarthome.sh stop" --> SVC
 ```
@@ -198,7 +200,7 @@ adb shell getprop ro.boottime.smarthome         # when init started it (ns since
 adb shell ps -A -o PID,ETIME,LABEL,ARGS | grep smarthome
 # WHAT: what it says, and what SELinux refused it
 adb logcat -s smarthome-app init
-adb shell dmesg | grep 'avc:.*vendor_harplatform'
+adb shell dmesg | grep 'avc:.*harplatform'
 # WHAT: which design it loaded
 adb logcat -d -s smarthome-app | grep 'the design from'
 ```

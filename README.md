@@ -109,8 +109,8 @@ not marked updatable yet ([6. Security](docs/concepts/6-security.md), [10. Updat
 <td valign="top">
 
 **Built in the open, on the public AOSP tree**<br>
-Everything builds at the release tag `android-17.0.0_r1` with the repositories of this
-organisation. No private forks of the platform, no binary blobs of ours.
+Everything builds at a release tag of AOSP, `android-17.0.0_r2` on `main`, with the repositories
+of this organisation. No private forks of the platform, no binary blobs of ours.
 
 </td>
 </tr>
@@ -169,7 +169,8 @@ network, the product makefile); everything above it is the same.
 SDV EveryWare is a set of repositories in this organisation, checked out into the public AOSP
 tree by the local manifest in [`manifest`](https://github.com/sdv-everyware/manifest). The
 manifest and the two forks in the tree (Google's harry, Linaro's board support) carry a branch per AOSP release
-(`everyware-17.0.0_r1`); our own repositories live on `main`.
+(`everyware-17.0.0_r2`); our own repositories follow the newest release on `main` and keep a
+branch for the one before (`everyware-17.0.0_r1`).
 
 | Repository | Path in the tree | What it holds |
 |---|---|---|
@@ -209,8 +210,8 @@ and about 400 GB of disk. The tree is the same for every target; pick one target
 ```bash
 # the public AOSP tree at the release tag, plus the project's repositories; the sync also
 # links AGENTS.md and CLAUDE.md, the guide for coding agents, to the tree's top
-repo init -u https://android.googlesource.com/platform/manifest -b android-17.0.0_r1
-git clone -b everyware-17.0.0_r1 https://github.com/sdv-everyware/manifest .repo/local_manifests
+repo init -u https://android.googlesource.com/platform/manifest -b android-17.0.0_r2
+git clone -b everyware-17.0.0_r2 https://github.com/sdv-everyware/manifest .repo/local_manifests
 repo sync -c -j8
 
 # option A: Cuttlefish emulator (no board needed; needs cuttlefish-base and cuttlefish-user)
@@ -233,8 +234,13 @@ library: `vendor/sdv-everyware/ui-lib/scripts/new-app.sh <name>` copies
 
 ## Status and roadmap
 
-Built from AOSP `android-17.0.0_r1`; both the reference board (RB3) and the Cuttlefish emulator
-boot the image, harry draws with touch, the service bundles and smart home panel run, and the
+`main` is on AOSP `android-17.0.0_r2`: the emulator image builds and the panel runs from it; what
+is not ported yet is in
+[#114](https://github.com/sdv-everyware/everyware/issues/114),
+[#115](https://github.com/sdv-everyware/everyware/issues/115) and
+[#116](https://github.com/sdv-everyware/everyware/issues/116). What follows was reached on
+`android-17.0.0_r1` (the branches `everyware-17.0.0_r1`): both the reference board (RB3) and the
+Cuttlefish emulator boot the image, harry draws with touch, the service bundles and smart home panel run, and the
 design path works without Figma. The A/B update path is in the image and running; our APEXes are
 not updatable on their own yet and the image is signed with test keys. Details in
 [`docs/project/status.md`](docs/project/status.md) and
