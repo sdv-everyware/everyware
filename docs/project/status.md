@@ -1,7 +1,8 @@
 # Status (2026-11-21)
 
 Everything below is built from the public AOSP tree at the tag `android-17.0.0_r1` with the
-repositories of the project.
+repositories of the project at their branch `everyware-17.0.0_r1`. `main` has moved to
+`android-17.0.0_r2`; this page is not yet rewritten for it.
 
 ## Works
 

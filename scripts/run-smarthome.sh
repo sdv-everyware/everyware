@@ -164,7 +164,7 @@ if [ "$MODE" = "all" ]; then
   echo ">> build smarthome_app ($ENV_SH: lunch $PRODUCT, OUT_DIR=$OUT_NAME)"
   # the APEX variant, the one pushed below: `m smarthome_app` builds only the platform
   # variant, and the APEX one stays as it was (a dev run of an old binary)
-  VARIANT=$(ls -td "$TREE/$OUT_NAME"/soong/.intermediates/packages/services/display_safety/utils/smarthome-app/smarthome_app/android_vendor_${ARCH}_*_apex* 2>/dev/null | head -1)
+  VARIANT=$(ls -td "$TREE/$OUT_NAME"/soong/.intermediates/packages/services/display_safety/utils/smarthome-app/smarthome_app/android_product_${ARCH}_*_apex* 2>/dev/null | head -1)
   TARGET_MOD=${VARIANT:+${VARIANT#$TREE/}/smarthome_app}
   ( cd "$TREE" && export OUT_DIR="$OUT_NAME" && source "$ENV_SH" >/dev/null \
       && m ${TARGET_MOD:-com.everyware.smarthome} ) || { echo "!! build failed" >&2; exit 1; }
@@ -190,7 +190,7 @@ fi
 # The APEX variant: it links the APEX's own gRPC (libgrpc++-1.72.2.so). The platform variant
 # (android_<arch>_*) links /system's libgrpc++.so; next to the APEX libraries both load and
 # gRPC aborts at start ("Metric name ... has already been registered").
-BIN=$(ls -t "$TREE/$OUT_NAME"/soong/.intermediates/packages/services/display_safety/utils/smarthome-app/smarthome_app/android_vendor_${ARCH}_*_apex*/smarthome_app 2>/dev/null | head -1)
+BIN=$(ls -t "$TREE/$OUT_NAME"/soong/.intermediates/packages/services/display_safety/utils/smarthome-app/smarthome_app/android_product_${ARCH}_*_apex*/smarthome_app 2>/dev/null | head -1)
 [ -n "$BIN" ] || { echo "!! smarthome_app not built: $0 --target $TARGET all" >&2; exit 1; }
 echo ">> binary: $BIN ($(date -r "$BIN" +%m-%d_%H:%M))"
 
