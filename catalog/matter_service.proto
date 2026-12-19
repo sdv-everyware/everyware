@@ -68,7 +68,6 @@ message MatterRename {
     string name = 3 [(.sdv.vsidl.v1.variable_type_max_size) = 32];
 }
 
-// One command, as the screen sends it through the dashboard bundle (which calls the matching rpc).
 message MatterSetRoom {
     uint64 node_id = 1;
     uint32 endpoint = 2;
@@ -76,6 +75,7 @@ message MatterSetRoom {
     string room = 3 [(.sdv.vsidl.v1.variable_type_max_size) = 32];
 }
 
+// One command, as the screen sends it through the dashboard bundle (which calls the matching rpc).
 message MatterCommand {
     oneof command {
         MatterPair pair = 1;
