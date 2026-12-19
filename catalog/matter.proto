@@ -53,6 +53,9 @@ message MatterEndpoint {
     // The name the house gave this device (MatterService.Rename); empty: none, and a screen
     // shows its own word for the device.
     string name = 8 [(.sdv.vsidl.v1.variable_type_max_size) = 32];
+    // The room the house put this device in (MatterService.SetRoom); empty: none, and a screen
+    // puts the device where its own word for the kind of device says.
+    string room = 9 [(.sdv.vsidl.v1.variable_type_max_size) = 32];
 }
 
 message MatterThermostat {

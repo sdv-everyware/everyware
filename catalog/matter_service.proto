@@ -69,6 +69,13 @@ message MatterRename {
 }
 
 // One command, as the screen sends it through the dashboard bundle (which calls the matching rpc).
+message MatterSetRoom {
+    uint64 node_id = 1;
+    uint32 endpoint = 2;
+    // Empty: the device is in no room.
+    string room = 3 [(.sdv.vsidl.v1.variable_type_max_size) = 32];
+}
+
 message MatterCommand {
     oneof command {
         MatterPair pair = 1;
@@ -78,6 +85,7 @@ message MatterCommand {
         MatterSetSystemMode set_system_mode = 5;
         MatterSetFanMode set_fan_mode = 6;
         MatterRename rename = 7;
+        MatterSetRoom set_room = 8;
     }
 }
 
@@ -92,4 +100,6 @@ service MatterService {
     // Names a device; answered when the name is kept ("no such device" for an endpoint the
     // bundle has not read).
     rpc Rename(MatterRename) returns (MatterResult);
+    // Puts a device in a room of the house; answered as Rename.
+    rpc SetRoom(MatterSetRoom) returns (MatterResult);
 }

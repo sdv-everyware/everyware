@@ -2,8 +2,8 @@
 //! codes it is given, reads what their clusters report every two seconds and publishes all of
 //! them as one message on the topic `matter-devices` (catalog/matter.proto), and offers the
 //! MatterService RPC (catalog/matter_service.proto): pairing and the devices' commands, each
-//! answered when the device acknowledged it. The names the house gives the devices are kept
-//! here (names.rs) and published with them.
+//! answered when the device acknowledged it. The names the house gives the devices and the rooms
+//! it puts them in are kept here (names.rs) and published with them.
 //!
 //! The shape is the service bundle vsidlc generates (`vsidlc --services`): a `ServiceBundle`
 //! with `SdvComms`, a current-thread runtime, `sdv_main` with the publisher and the RPC server.
@@ -11,7 +11,8 @@
 
 use everyware_catalog::matter::{MatterDevices, MatterEndpoint, MatterFan, MatterHumidity, MatterLevel, MatterNode, MatterOnOff, MatterThermostat};
 use everyware_catalog::matter_service::{
-    MatterMoveToLevel, MatterPair, MatterRename, MatterResult, MatterSetFanMode, MatterSetOnOff, MatterSetSetpoint, MatterSetSystemMode,
+    MatterMoveToLevel, MatterPair, MatterRename, MatterResult, MatterSetFanMode, MatterSetOnOff, MatterSetRoom, MatterSetSetpoint,
+    MatterSetSystemMode,
 };
 use everyware_matter_client::{Command, Config, Controller, Snapshot};
 use log::{error, info, warn};
@@ -100,8 +101,10 @@ async fn sdv_main(comms: Arc<dyn Communicate>, dir: PathBuf) -> SdvResult<()> {
     let (snapshots_tx, mut snapshots) = mpsc::unbounded_channel::<Snapshot>();
     let names = Arc::new(Mutex::new(Names::load(&dir)));
     info!("{} device name(s)", names.lock().expect("names").len());
+    let rooms = Arc::new(Mutex::new(Names::load_file(&dir, names::ROOMS_FILE)));
+    info!("{} device room(s)", rooms.lock().expect("rooms").len());
     let known: Known = Arc::default();
-    // a new name: the devices go out again with it
+    // a new name or room: the devices go out again with it
     let (renamed_tx, mut renamed) = mpsc::unbounded_channel::<()>();
     let config = Config { dir, interface: INTERFACE.to_string(), codes, poll: POLL };
     info!("controller in {}, on {INTERFACE}, {} pairing code(s)", config.dir.display(), config.codes.len());
@@ -111,7 +114,7 @@ async fn sdv_main(comms: Arc<dyn Communicate>, dir: PathBuf) -> SdvResult<()> {
         }))
         .map_err(|e| SdvStatus::with_message(SdvStatusCode::Internal, format!("the Matter controller: {e}")))?,
     );
-    let _service_bundle = match Bundle::builder().set_comms(comms.clone()).set_server_matter(Arc::new(MatterServiceRpc { controller, names: names.clone(), known: known.clone(), renamed: renamed_tx })).build().await {
+    let _service_bundle = match Bundle::builder().set_comms(comms.clone()).set_server_matter(Arc::new(MatterServiceRpc { controller, names: names.clone(), rooms: rooms.clone(), known: known.clone(), renamed: renamed_tx })).build().await {
         Ok(service) => service,
         Err(e) => {
             error!("Failed to build service bundle: {e}");
@@ -123,17 +126,18 @@ async fn sdv_main(comms: Arc<dyn Communicate>, dir: PathBuf) -> SdvResult<()> {
         e
     })?;
     info!("serving MatterService on the channel matter");
-    publish_loop(publisher, &mut snapshots, &mut renamed, &names, &known).await;
+    publish_loop(publisher, &mut snapshots, &mut renamed, &names, &rooms, &known).await;
     Ok(())
 }
 
 /// Every poll that changed something goes out, and the last poll again when a device got
-/// another name.
+/// another name or room.
 async fn publish_loop(
     publisher: Publisher<MatterDevices>,
     snapshots: &mut mpsc::UnboundedReceiver<Snapshot>,
     renamed: &mut mpsc::UnboundedReceiver<()>,
     names: &Mutex<Names>,
+    rooms: &Mutex<Names>,
     known: &Known,
 ) {
     let mut last: Option<MatterDevices> = None;
@@ -152,7 +156,7 @@ async fn publish_loop(
             r = renamed.recv() => if r.is_none() { break },
         }
         let Some(snapshot) = &snapshot else { continue };
-        let message = to_message(snapshot, &names.lock().expect("names"));
+        let message = to_message(snapshot, &names.lock().expect("names"), &rooms.lock().expect("rooms"));
         if last.as_ref() == Some(&message) {
             continue;
         }
@@ -165,8 +169,8 @@ async fn publish_loop(
 }
 
 /// The snapshot as the catalog's message (strings within the catalog's sizes), each endpoint
-/// with the name the house gave it.
-fn to_message(s: &Snapshot, names: &Names) -> MatterDevices {
+/// with the name the house gave it and the room it put it in.
+fn to_message(s: &Snapshot, names: &Names, rooms: &Names) -> MatterDevices {
     let cut = |text: &str, max: usize| -> String {
         let mut end = text.len().min(max);
         while !text.is_char_boundary(end) {
@@ -201,6 +205,7 @@ fn to_message(s: &Snapshot, names: &Names) -> MatterDevices {
                     ep.id = u32::from(e.id);
                     ep.device_type = e.device_type;
                     ep.name = names.get(n.node_id, e.id).to_string();
+                    ep.room = rooms.get(n.node_id, e.id).to_string();
                     if let Some(t) = &e.thermostat {
                         let mut x = MatterThermostat::new();
                         x.local_temperature_c = t.local_temperature_c.unwrap_or_default();
@@ -263,8 +268,9 @@ fn to_message(s: &Snapshot, names: &Names) -> MatterDevices {
 struct MatterServiceRpc {
     controller: Arc<Controller>,
     names: Arc<Mutex<Names>>,
+    rooms: Arc<Mutex<Names>>,
     known: Known,
-    /// Tells the publish loop that a device has another name.
+    /// Tells the publish loop that a device has another name or room.
     renamed: mpsc::UnboundedSender<()>,
 }
 
@@ -289,6 +295,32 @@ impl MatterServiceRpc {
                 result.node_id = node_id;
             }
             Err(why) => result.error = why.chars().take(96).collect(),
+        }
+        Ok(result)
+    }
+
+    /// Keeps a label of a device (its name or its room): "no such device" for an endpoint the
+    /// last poll did not read; a changed label sends the devices out again.
+    fn label(&self, store: &Mutex<Names>, what: &str, node_id: u64, endpoint: u32, text: &str) -> SdvResult<MatterResult> {
+        let endpoint = self::endpoint(endpoint)?;
+        let mut result = MatterResult::new();
+        result.node_id = node_id;
+        if !self.known.lock().expect("known devices").contains(&(node_id, endpoint)) {
+            result.error = "no such device".to_string();
+            return Ok(result);
+        }
+        match store.lock().expect("labels").set(node_id, endpoint, text) {
+            Ok(changed) => {
+                result.ok = true;
+                if changed {
+                    info!("node {node_id:#x} endpoint {endpoint}: {what} {:?}", names::clean(text));
+                    let _ = self.renamed.send(());
+                }
+            }
+            Err(e) => {
+                warn!("node {node_id:#x} endpoint {endpoint}: the {what} was not kept: {e}");
+                result.error = format!("the {what} was not kept: {e}").chars().take(96).collect();
+            }
         }
         Ok(result)
     }
@@ -329,26 +361,11 @@ impl com_everyware_matter_service_rpc::Interface for MatterServiceRpc {
 
     /// The name is the bundle's to keep: no command to the device.
     async fn Rename(&self, _caller_id: sdv::comms::id::ServiceFqin, r: &MatterRename) -> SdvResult<MatterResult> {
-        let endpoint = endpoint(r.endpoint)?;
-        let mut result = MatterResult::new();
-        result.node_id = r.node_id;
-        if !self.known.lock().expect("known devices").contains(&(r.node_id, endpoint)) {
-            result.error = "no such device".to_string();
-            return Ok(result);
-        }
-        match self.names.lock().expect("names").set(r.node_id, endpoint, &r.name) {
-            Ok(changed) => {
-                result.ok = true;
-                if changed {
-                    info!("node {:#x} endpoint {endpoint}: named {:?}", r.node_id, names::clean(&r.name));
-                    let _ = self.renamed.send(());
-                }
-            }
-            Err(e) => {
-                warn!("node {:#x} endpoint {endpoint}: the name was not kept: {e}", r.node_id);
-                result.error = format!("the name was not kept: {e}").chars().take(96).collect();
-            }
-        }
-        Ok(result)
+        self.label(&self.names, "name", r.node_id, r.endpoint, &r.name)
+    }
+
+    /// The room is the bundle's to keep, as the name.
+    async fn SetRoom(&self, _caller_id: sdv::comms::id::ServiceFqin, r: &MatterSetRoom) -> SdvResult<MatterResult> {
+        self.label(&self.rooms, "room", r.node_id, r.endpoint, &r.room)
     }
 }
