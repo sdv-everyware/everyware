@@ -20,7 +20,7 @@ flowchart LR
 
 | | Topic `matter-devices` (`MatterDevices`) | RPC `MatterService` |
 |---|---|---|
-| what | per node: online, last seen, Basic Information (vendor, product, serial, software version, VID, PID), uptime, boot reason; per endpoint the device type, the name the house gave it, the room it put it in and the clusters it serves: Thermostat, Relative Humidity, On/Off, Level Control, Fan Control | `Pair(code)`, `SetOnOff`, `MoveToLevel`, `SetSetpoint`, `SetSystemMode`, `SetFanMode`, `Rename`, `SetRoom`; each answers `MatterResult` (ok, why not, node id) |
+| what | per node: online, last seen, Basic Information (vendor, product, serial, software version, VID, PID), uptime, boot reason; per endpoint the device type, the name the house gave it, the room it put it in and the clusters it serves: Thermostat, Relative Humidity, On/Off, Level Control, Fan Control, Window Covering (lift), Boolean State, Temperature Measurement, Electrical Power Measurement | `Pair(code)`, `SetOnOff`, `MoveToLevel`, `SetSetpoint`, `SetSystemMode`, `SetFanMode`, `MoveCover`, `Rename`, `SetRoom`; each answers `MatterResult` (ok, why not, node id) |
 | when | after a poll that changed something: a poll starts 2 s after the last one and takes 2 to 4 s for the four virtual devices (one transaction per attribute) | when the device acknowledged the command (a pairing: up to two minutes) |
 | why so | one message: a subscriber that comes late gets the last message of a topic (`read_on_subscribe`), so it gets every device | a command has an outcome; the new state comes with the next poll, started at once |
 
@@ -45,6 +45,13 @@ in `rooms.txt` beside the names, with the same rules (32 bytes, cleaned, empty: 
 device"), and every `MatterDevices` carries it in `MatterEndpoint.room`. Matter has no room of its
 own on a device either. A screen groups the devices by it; a device without a room goes where the
 screen's own word for its kind of device puts it.
+
+## Clusters without a generated client
+
+rs-matter generates no client for Window Covering and Boolean State. The controller reads and
+commands them by their ids (`client/src/node.rs`: `raw`, `cover_command`): the lift position
+(CurrentPositionLiftPercent100ths) and OperationalStatus, StateValue, and UpOrOpen, DownOrClose,
+StopMotion and GoToLiftPercentage. A cover without position awareness reports no position.
 
 ## How it is built
 

@@ -57,3 +57,13 @@ rust_test_host {
         unit_test: true,
     },
 }
+
+// MoveCover's request (src/cover.rs): its tests need neither SDV nor a device
+rust_test_host {
+    name: "everyware_matter_cover_test",
+    crate_root: "src/cover.rs",
+    srcs: ["src/cover.rs"],
+    test_options: {
+        unit_test: true,
+    },
+}

@@ -9,12 +9,15 @@
 //! with `SdvComms`, a current-thread runtime, `sdv_main` with the publisher and the RPC server.
 //! The Matter side is `everyware_matter_client` (client/): a controller on a thread of its own.
 
-use everyware_catalog::matter::{MatterDevices, MatterEndpoint, MatterFan, MatterHumidity, MatterLevel, MatterNode, MatterOnOff, MatterThermostat};
+use everyware_catalog::matter::{
+    MatterBooleanState, MatterCover, MatterDevices, MatterEndpoint, MatterFan, MatterHumidity, MatterLevel, MatterNode, MatterOnOff, MatterPower,
+    MatterTemperature, MatterThermostat,
+};
 use everyware_catalog::matter_service::{
-    MatterMoveToLevel, MatterPair, MatterRename, MatterResult, MatterSetFanMode, MatterSetOnOff, MatterSetRoom, MatterSetSetpoint,
+    MatterMoveCover, MatterMoveToLevel, MatterPair, MatterRename, MatterResult, MatterSetFanMode, MatterSetOnOff, MatterSetRoom, MatterSetSetpoint,
     MatterSetSystemMode,
 };
-use everyware_matter_client::{Command, Config, Controller, Snapshot};
+use everyware_matter_client::{Command, Config, Controller, CoverAction, Snapshot};
 use log::{error, info, warn};
 use sdv::mw::{clientlib, Communicate, Publisher, SdvComms};
 use sdv::status::{SdvResult, SdvStatus, SdvStatusCode};
@@ -34,9 +37,14 @@ const POLL: Duration = Duration::from_secs(2);
 /// its APEX).
 const PAIRING_CODES: &str = "/apex/com.everyware.matter/etc/matter/pairing.txt";
 /// A command waits this long for the device; pairing longer (two phases of up to a minute).
+/// The catalog's room for nodes and for endpoints of a node (repeated_field_max_count in
+/// matter.proto): more are dropped, so they must match.
+const MAX_NODES: usize = 16;
+const MAX_ENDPOINTS: usize = 8;
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(20);
 const PAIR_TIMEOUT: Duration = Duration::from_secs(150);
 
+mod cover;
 mod names;
 use names::Names;
 
@@ -182,7 +190,7 @@ fn to_message(s: &Snapshot, names: &Names, rooms: &Names) -> MatterDevices {
     m.nodes = s
         .nodes
         .iter()
-        .take(8)
+        .take(MAX_NODES)
         .map(|n| {
             let mut node = MatterNode::new();
             node.node_id = n.node_id;
@@ -199,7 +207,7 @@ fn to_message(s: &Snapshot, names: &Names, rooms: &Names) -> MatterDevices {
             node.endpoints = n
                 .endpoints
                 .iter()
-                .take(8)
+                .take(MAX_ENDPOINTS)
                 .map(|e| {
                     let mut ep = MatterEndpoint::new();
                     ep.id = u32::from(e.id);
@@ -253,6 +261,30 @@ fn to_message(s: &Snapshot, names: &Names, rooms: &Names) -> MatterDevices {
                         x.wind_support = cut(&f.wind_support, 48);
                         x.wind_setting = cut(&f.wind_setting, 48);
                         ep.fan = Some(x).into();
+                    }
+                    if let Some(c) = &e.cover {
+                        let mut x = MatterCover::new();
+                        x.lift_closed_percent = c.lift_closed_percent.unwrap_or_default();
+                        x.known = c.lift_closed_percent.is_some();
+                        x.moving = c.moving;
+                        ep.cover = Some(x).into();
+                    }
+                    if let Some(b) = e.boolean_state {
+                        let mut x = MatterBooleanState::new();
+                        x.state = b;
+                        ep.boolean_state = Some(x).into();
+                    }
+                    if let Some(t) = &e.temperature {
+                        let mut x = MatterTemperature::new();
+                        x.celsius = t.celsius.unwrap_or_default();
+                        x.known = t.celsius.is_some();
+                        ep.temperature = Some(x).into();
+                    }
+                    if let Some(w) = &e.power {
+                        let mut x = MatterPower::new();
+                        x.watts = w.watts.unwrap_or_default();
+                        x.known = w.watts.is_some();
+                        ep.power = Some(x).into();
                     }
                     ep
                 })
@@ -357,6 +389,17 @@ impl com_everyware_matter_service_rpc::Interface for MatterServiceRpc {
 
     async fn SetFanMode(&self, _caller_id: sdv::comms::id::ServiceFqin, r: &MatterSetFanMode) -> SdvResult<MatterResult> {
         self.ask(Command::SetFanMode { node_id: r.node_id, endpoint: endpoint(r.endpoint)?, mode: r.mode.clone() }, COMMAND_TIMEOUT).await
+    }
+
+    async fn MoveCover(&self, _caller_id: sdv::comms::id::ServiceFqin, r: &MatterMoveCover) -> SdvResult<MatterResult> {
+        let action = match cover::parse(&r.action, r.lift_closed_percent) {
+            Some(cover::Move::Open) => CoverAction::Open,
+            Some(cover::Move::Close) => CoverAction::Close,
+            Some(cover::Move::Stop) => CoverAction::Stop,
+            Some(cover::Move::Lift(closed)) => CoverAction::Lift(closed),
+            None => return Err(SdvStatus::with_message(SdvStatusCode::InvalidArgument, "action: Open, Close, Stop or Lift")),
+        };
+        self.ask(Command::MoveCover { node_id: r.node_id, endpoint: endpoint(r.endpoint)?, action }, COMMAND_TIMEOUT).await
     }
 
     /// The name is the bundle's to keep: no command to the device.

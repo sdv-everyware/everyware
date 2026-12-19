@@ -16,10 +16,13 @@ use rs_matter::dm::clusters::decl::general_diagnostics::GeneralDiagnosticsClient
 use rs_matter::dm::clusters::decl::level_control::{LevelControlClient, OptionsBitmap};
 use rs_matter::dm::clusters::decl::on_off::{OnOffClient, StartUpOnOffEnum};
 use rs_matter::dm::clusters::decl::relative_humidity_measurement::RelativeHumidityMeasurementClient;
+use rs_matter::dm::clusters::decl::electrical_power_measurement::ElectricalPowerMeasurementClient;
+use rs_matter::dm::clusters::decl::temperature_measurement::TemperatureMeasurementClient;
 use rs_matter::dm::clusters::decl::thermostat::{SystemModeEnum, ThermostatClient};
 use rs_matter::error::{Error, ErrorCode};
 use rs_matter::sc::ExchangeInitiator;
-use rs_matter::tlv::Nullable;
+use rs_matter::im::CmdDataTag;
+use rs_matter::tlv::{FromTLV, Nullable, TLVTag, TLVWrite};
 use rs_matter::transport::exchange::Exchange;
 use rs_matter::Matter;
 use std::future::Future;
@@ -31,6 +34,19 @@ const LEVEL_CONTROL: u32 = 0x0008;
 const THERMOSTAT: u32 = 0x0201;
 const FAN_CONTROL: u32 = 0x0202;
 const RELATIVE_HUMIDITY: u32 = 0x0405;
+const WINDOW_COVERING: u32 = 0x0102;
+const BOOLEAN_STATE: u32 = 0x0045;
+const TEMPERATURE: u32 = 0x0402;
+const ELECTRICAL_POWER: u32 = 0x0090;
+/// Window Covering and Boolean State by their ids (Matter Application Clusters 5.3 and 1.7):
+/// rs-matter generates no client for them.
+const WC_OPERATIONAL_STATUS: u32 = 0x000A;
+const WC_LIFT_PERCENT_100THS: u32 = 0x000E;
+const WC_UP_OR_OPEN: u32 = 0x00;
+const WC_DOWN_OR_CLOSE: u32 = 0x01;
+const WC_STOP_MOTION: u32 = 0x02;
+const WC_GO_TO_LIFT_PERCENTAGE: u32 = 0x05;
+const BS_STATE_VALUE: u32 = 0x0000;
 /// Basic Information and General Diagnostics are on the root endpoint.
 const ROOT: u16 = 0;
 
@@ -112,6 +128,21 @@ impl<C: Crypto> Reader<'_, C> {
             }
             if has(FAN_CONTROL) {
                 e.fan = Some(self.fan(info.id, before.and_then(|b| b.fan.as_ref())).await?);
+            }
+            if has(WINDOW_COVERING) {
+                e.cover = Some(self.cover(info.id).await?);
+            }
+            if has(BOOLEAN_STATE) {
+                e.boolean_state = Some(self.raw::<bool>(info.id, BOOLEAN_STATE, BS_STATE_VALUE).await?);
+            }
+            if has(TEMPERATURE) {
+                let v = self.ex().await?.temperature_measurement().measured_value_read(info.id).await?;
+                e.temperature = Some(Temperature { celsius: v.into_option().map(centi_c) });
+            }
+            if has(ELECTRICAL_POWER) {
+                let v = self.ex().await?.electrical_power_measurement().active_power_read(info.id).await?;
+                // milliwatts
+                e.power = Some(Power { watts: v.into_option().map(|mw| mw as f32 / 1000.0) });
             }
             state.endpoints.push(e);
         }
@@ -216,6 +247,43 @@ impl<C: Crypto> Reader<'_, C> {
         Ok(f)
     }
 
+    /// One attribute by its ids, for a cluster rs-matter has no generated client of.
+    async fn raw<V: for<'a> FromTLV<'a>>(&self, ep: u16, cluster: u32, attr: u32) -> Result<V, Error> {
+        rs_matter::im::read_attr(self.ex().await?, move |msg| {
+            msg.attr_requests()?.push()?.endpoint(ep)?.cluster(cluster)?.attr(attr)?.end()?.end()?.fabric_filtered(true)?.end()
+        })
+        .await
+    }
+
+    /// Window Covering's lift: the position (optional: a cover without position awareness has
+    /// none) and whether it moves.
+    async fn cover(&self, ep: u16) -> Result<Cover, Error> {
+        let position = opt(self.raw::<Nullable<u16>>(ep, WINDOW_COVERING, WC_LIFT_PERCENT_100THS)).await.and_then(Nullable::into_option);
+        // OperationalStatus: bits 0-1 global, 2-3 lift; 0 is stopped
+        let status = opt(self.raw::<u8>(ep, WINDOW_COVERING, WC_OPERATIONAL_STATUS)).await.unwrap_or(0);
+        Ok(Cover { lift_closed_percent: position.map(|p| f32::from(p.min(10_000)) / 100.0), moving: status & 0b0011 != 0 })
+    }
+
+    /// A Window Covering command by its id; GoToLiftPercentage carries the position in 100ths.
+    async fn cover_command(&self, ep: u16, command: u32, lift_100ths: Option<u16>) -> Result<(), Error> {
+        rs_matter::im::invoke_cmd(self.ex().await?, None, move |msg| {
+            msg.invoke_requests()?
+                .push()?
+                .path(ep, WINDOW_COVERING, command)?
+                .data(|w| {
+                    w.start_struct(&TLVTag::Context(CmdDataTag::Data as u8))?;
+                    if let Some(v) = lift_100ths {
+                        w.u16(&TLVTag::Context(0), v)?;
+                    }
+                    w.end_container()
+                })?
+                .end()?
+                .end()?
+                .end()
+        })
+        .await
+    }
+
     /// Runs a device command (Pair is the controller's, not the node's).
     pub async fn command(&self, command: &Command) -> Result<(), Error> {
         match command {
@@ -256,6 +324,12 @@ impl<C: Crypto> Reader<'_, C> {
                 };
                 self.ex().await?.fan_control().fan_mode_write(*endpoint, mode).await
             }
+            Command::MoveCover { endpoint, action, .. } => match action {
+                CoverAction::Open => self.cover_command(*endpoint, WC_UP_OR_OPEN, None).await,
+                CoverAction::Close => self.cover_command(*endpoint, WC_DOWN_OR_CLOSE, None).await,
+                CoverAction::Stop => self.cover_command(*endpoint, WC_STOP_MOTION, None).await,
+                CoverAction::Lift(p) => self.cover_command(*endpoint, WC_GO_TO_LIFT_PERCENTAGE, Some(u16::from((*p).min(100)) * 100)).await,
+            },
             Command::Pair { .. } => Err(ErrorCode::InvalidAction.into()),
         }
     }
@@ -289,6 +363,18 @@ pub fn summary(n: &NodeState) -> String {
         }
         if let Some(f) = &e.fan {
             p += &format!(" fan {} {:?}/{} % ({}) rock {} wind {}", f.mode, f.percent_setting, f.percent_current, f.mode_sequence, f.rock_setting, f.wind_setting);
+        }
+        if let Some(c) = &e.cover {
+            p += &format!(" cover {:?} % closed{}", c.lift_closed_percent, if c.moving { " moving" } else { "" });
+        }
+        if let Some(b) = e.boolean_state {
+            p += &format!(" state {b}");
+        }
+        if let Some(t) = &e.temperature {
+            p += &format!(" temperature {:?} °C", t.celsius);
+        }
+        if let Some(w) = &e.power {
+            p += &format!(" power {:?} W", w.watts);
         }
         parts.push(p);
     }

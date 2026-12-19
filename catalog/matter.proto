@@ -14,7 +14,7 @@ message MatterDevices {
         message_count: 2
         model: MULTI_PUB
     };
-    repeated MatterNode nodes = 1 [(.sdv.vsidl.v1.repeated_field_max_count) = 8];
+    repeated MatterNode nodes = 1 [(.sdv.vsidl.v1.repeated_field_max_count) = 16];
 }
 
 // A commissioned node (a device on the house's fabric).
@@ -42,8 +42,9 @@ message MatterNode {
 // not have stays unset).
 message MatterEndpoint {
     uint32 id = 1;
-    // The Matter device type (0x0100 on/off light, 0x0101 dimmable light, 0x0301 thermostat,
-    // 0x002B fan, 0x0307 humidity sensor).
+    // The Matter device type (0x0100 on/off light, 0x0101 dimmable light, 0x010A on/off plug-in
+    // unit, 0x0301 thermostat, 0x002B fan, 0x0202 window covering, 0x0015 contact sensor,
+    // 0x0043 water leak detector, 0x0302 temperature sensor, 0x0307 humidity sensor).
     uint32 device_type = 2;
     MatterThermostat thermostat = 3;
     MatterHumidity humidity = 4;
@@ -56,6 +57,10 @@ message MatterEndpoint {
     // The room the house put this device in (MatterService.SetRoom); empty: none, and a screen
     // puts the device where its own word for the kind of device says.
     string room = 9 [(.sdv.vsidl.v1.variable_type_max_size) = 32];
+    MatterCover cover = 10;
+    MatterBooleanState boolean_state = 11;
+    MatterTemperature temperature = 12;
+    MatterPower power = 13;
 }
 
 message MatterThermostat {
@@ -110,4 +115,29 @@ message MatterFan {
     string rock_setting = 7 [(.sdv.vsidl.v1.variable_type_max_size) = 48];
     string wind_support = 8 [(.sdv.vsidl.v1.variable_type_max_size) = 48];
     string wind_setting = 9 [(.sdv.vsidl.v1.variable_type_max_size) = 48];
+}
+
+// Window Covering, its lift.
+message MatterCover {
+    // How far it is closed: 0 open, 100 closed; unknown when the device has no position.
+    float lift_closed_percent = 1;
+    bool known = 2;
+    // The motor runs now.
+    bool moving = 3;
+}
+
+// Boolean State: a contact sensor's contact (true: closed), a leak detector's leak (true: a leak).
+message MatterBooleanState {
+    bool state = 1;
+}
+
+message MatterTemperature {
+    float celsius = 1;
+    bool known = 2;
+}
+
+// Electrical Power Measurement: the power the device draws now.
+message MatterPower {
+    float watts = 1;
+    bool known = 2;
 }
