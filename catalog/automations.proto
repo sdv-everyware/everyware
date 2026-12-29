@@ -21,6 +21,22 @@ message Automations {
     repeated AutomationEvent log = 4 [(.sdv.vsidl.v1.repeated_field_max_count) = 30];
 }
 
+// A scene or a rule begins: said when the house takes it on, before the first command. Its line in
+// the log comes when it is over, which a device that does not answer holds up. An event of now:
+// subscribe to it without read_on_subscribe.
+message AutomationStarted {
+    option (.sdv.vsidl.v1.publication) = {
+        message_count: 8
+        model: MULTI_PUB
+    };
+    // AUTOMATION_SCENE or AUTOMATION_RULE.
+    AutomationSource source = 1;
+    // The scene or the rule.
+    uint32 id = 2;
+    // A scene run for one room: its name.
+    string room = 3 [(.sdv.vsidl.v1.variable_type_max_size) = 32];
+}
+
 // Who is at home, as the house was told (AutomationsService.SetPresence).
 enum HousePresence {
     HOUSE_PRESENCE_UNKNOWN = 0;

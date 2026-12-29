@@ -1,0 +1,534 @@
+<!doctype html>
+<!--
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#01051e">
+<meta name="color-scheme" content="dark">
+<title>SDV EveryWare: be a light</title>
+<style>
+* { box-sizing: border-box; margin: 0; }
+:root { --vh: 1vh; --s: min(84vw, 50 * var(--vh), 480px); --top: 5 * var(--vh); --horizon: calc(var(--top) + var(--s) + 3.5 * var(--vh));
+  --low: calc(var(--top) + var(--s) * 0.92); --ink: #16264d; } /* --low: where the logo ends and the light may begin */
+@supports (height: 1svh) { :root { --vh: 1svh; } }
+html, body { height: 100%; overflow: hidden; background: #01051e; }
+body { font: 400 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #eef2ff; -webkit-tap-highlight-color: transparent; }
+.layer { position: fixed; inset: 0; pointer-events: none; }
+#night { background: linear-gradient(#01051e 20%, #0a1238 var(--low), #141e52 var(--horizon)); }
+#dawn { background: linear-gradient(#0b1140, #1b1c5c calc(var(--low) - 6 * var(--vh)), #3d2a72 var(--low), #b04a5c calc(var(--horizon) - 1.6 * var(--vh)), #e8773f calc(var(--horizon) + 8px)); opacity: 0; }
+#day { background: linear-gradient(#04306b, #053a78 calc(var(--low) + 0.8 * var(--vh)), #5fa9de calc(var(--horizon) - 1.5 * var(--vh)), #ffeecb calc(var(--horizon) + 8px)); opacity: 0; }
+#stars span { position: absolute; border-radius: 50%; background: #fff; }
+/* the logo: every part stays in its place; #under is the faint outline below the lights, #fx the lights */
+#stage, #under { position: fixed; width: var(--s); height: var(--s); left: calc(50% - var(--s) / 2); top: calc(var(--top)); pointer-events: none; }
+#stage > *, #under > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+#stage svg, #under svg { overflow: visible; }
+#cat { will-change: transform; }
+#dawn, #day, #stars, #glow, #sun { will-change: opacity; }
+#fx { position: fixed; left: 0; top: 0; width: 100%; height: calc(var(--horizon) + 12px); pointer-events: none; }
+/* the light of the sun: wide and flat on the horizon, never up to the lines of the logo */
+#glow { position: fixed; left: -10%; width: 120%; top: calc(var(--low) + 0.8 * var(--vh)); height: calc((var(--horizon) - var(--low)) * 2 - 1.6 * var(--vh)); opacity: 0; pointer-events: none;
+  background: radial-gradient(closest-side, #fff6dc, #ffe2a8b0 35%, #ffd08a44 68%, #ffd08a00); }
+#cat { transform-origin: 50% 69%; --asleep: 1; animation: breathe 5.2s ease-in-out infinite; }
+#zzz path { opacity: 0.2; animation: snore 5.2s ease-in-out infinite; }
+#zzz path:nth-child(2) { animation-delay: 0.7s; }
+#zzz path:nth-child(3) { animation-delay: 1.4s; }
+.awake * { animation-play-state: paused !important; }
+@keyframes breathe { 50% { transform: scale(calc(1 + 0.012 * var(--asleep)), calc(1 + 0.026 * var(--asleep))); } }
+@keyframes snore { 0%, 100% { opacity: 0.12; transform: translateY(3px); } 50% { opacity: 0.85; transform: translateY(-3px); } }
+#land { position: fixed; left: -40%; width: 180%; top: var(--horizon); height: 120%; border-radius: 50% 50% 0 0 / 34px 34px 0 0; pointer-events: none; }
+main { position: fixed; left: 0; right: 0; top: var(--horizon); bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  padding: 12px 24px calc(env(safe-area-inset-bottom) + 12px); }
+#heads { display: grid; }
+#heads > div { grid-area: 1 / 1; align-self: center; }
+#heads .d { opacity: 0; color: var(--ink); }
+#you.day { color: var(--ink); }
+h1 { font-size: clamp(30px, 9vw, 46px); line-height: 1.12; font-weight: 700; letter-spacing: -0.02em; }
+.small { font-size: 17px; opacity: 0.86; }
+a { color: inherit; display: inline-block; padding: 12px 6px; font-weight: 600; text-underline-offset: 4px; }
+#you { margin-top: 14px; min-height: 84px; }
+button { font: inherit; font-size: 20px; font-weight: 650; color: #01051e; background: #f8911f; border: 0; border-radius: 999px; padding: 13px 50px; min-height: 56px; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 3px solid #297ffb; outline-offset: 3px; }
+#number { font-size: 24px; font-weight: 700; }
+#hint { font-size: 15px; opacity: 0.8; margin-top: 4px; }
+[hidden] { display: none !important; }
+@media (min-height: 700px) { :root { --top: 9 * var(--vh); } #you { margin-top: 22px; } main { padding-bottom: calc(env(safe-area-inset-bottom) + 7 * var(--vh)); } }
+@media (max-height: 600px) { #you { margin-top: 6px; min-height: 80px; } }
+@media (min-aspect-ratio: 11/10) {
+  :root { --s: min(80 * var(--vh), 44vw); --top: 6 * var(--vh); --horizon: calc(92 * var(--vh)); --ink: #fff; }
+  #stage, #under { left: calc(4vw + env(safe-area-inset-left)); }
+  #fx { width: calc(4vw + env(safe-area-inset-left) + var(--s)); }
+  main { left: calc(4vw + env(safe-area-inset-left) + var(--s)); top: 0; bottom: calc(17 * var(--vh)); padding: 8px 16px; }
+  h1 { font-size: clamp(28px, 5vw, 60px); }
+}
+@media (prefers-reduced-motion: reduce) { #cat, #zzz path { animation: none; } #zzz path { opacity: 0.6; } }
+</style>
+</head>
+<body>
+<div id="night" class="layer"></div>
+<div id="stars" class="layer"></div>
+<div id="dawn" class="layer"></div>
+<div id="day" class="layer"></div>
+<div id="glow"></div>
+<div id="under"><svg viewBox="20 34.5 413 413">
+  <g id="outline" fill="none" stroke="#5f74c4" stroke-width="1.6">
+    <path d="M227.5 81.4 A162.2 162.2 0 0 1 361.7 322.7"/>
+    <path d="M357.5 320.4 A148 148 0 0 1 96.3 320.3"/>
+    <path d="M91.8 322.8 A157.4 157.4 0 0 1 227.4 82.5"/>
+  </g>
+</svg></div>
+<canvas id="fx"></canvas>
+<div id="stage" role="img" aria-label="The SDV EveryWare logo: a cat drawn as a chip, inside a ring with three lights">
+<svg viewBox="20 34.5 413 413">
+  <defs>
+    <linearGradient id="arc-1-colour" gradientUnits="userSpaceOnUse" x1="158.6" y1="163.9" x2="321.2" y2="350.3">
+      <stop offset="0%" stop-color="#44ebfb"/><stop offset="12.5%" stop-color="#3dd0fd"/><stop offset="25%" stop-color="#34adfc"/><stop offset="37.5%" stop-color="#2880fb"/><stop offset="50%" stop-color="#245cfb"/><stop offset="62.5%" stop-color="#5e4cfa"/><stop offset="75%" stop-color="#9544fa"/><stop offset="87.5%" stop-color="#ba43fb"/><stop offset="100%" stop-color="#db44fc"/>
+    </linearGradient>
+    <linearGradient id="arc-2-colour" gradientUnits="userSpaceOnUse" x1="352.7" y1="343.6" x2="205.8" y2="224.6">
+      <stop offset="0%" stop-color="#bb3ffb"/><stop offset="12.5%" stop-color="#9145fa"/><stop offset="25%" stop-color="#6b48fa"/><stop offset="37.5%" stop-color="#444efa"/><stop offset="50%" stop-color="#255afb"/><stop offset="62.5%" stop-color="#2469fb"/><stop offset="75%" stop-color="#2a83fb"/><stop offset="87.5%" stop-color="#2f9afc"/><stop offset="100%" stop-color="#35b2fc"/>
+    </linearGradient>
+    <linearGradient id="arc-3-colour" gradientUnits="userSpaceOnUse" x1="229.9" y1="256.5" x2="180.8" y2="81.8">
+      <stop offset="0%" stop-color="#39c0fc"/><stop offset="12.5%" stop-color="#3dd1fd"/><stop offset="25%" stop-color="#41e0fd"/><stop offset="37.5%" stop-color="#44ebfd"/><stop offset="50%" stop-color="#47f4fd"/><stop offset="62.5%" stop-color="#48f9fd"/><stop offset="75%" stop-color="#48f9fc"/><stop offset="87.5%" stop-color="#48f8fc"/><stop offset="100%" stop-color="#48f9fc"/>
+    </linearGradient>
+    <linearGradient id="node-1-colour" gradientUnits="userSpaceOnUse" x1="243.7" y1="104.3" x2="211.1" y2="60.9"><stop stop-color="#44eafc"/><stop offset="100%" stop-color="#47f5fc"/></linearGradient>
+    <linearGradient id="node-2-colour" gradientUnits="userSpaceOnUse" x1="118.6" y1="329.5" x2="67.4" y2="314.7"><stop stop-color="#287bfb"/><stop offset="100%" stop-color="#2a84fb"/></linearGradient>
+    <linearGradient id="node-3-colour" gradientUnits="userSpaceOnUse" x1="377.9" y1="342.8" x2="343.5" y2="301.4"><stop stop-color="#ab27fb"/><stop offset="100%" stop-color="#b436fb"/></linearGradient>
+    <radialGradient id="halo-1"><stop offset="38%" stop-color="#45f0fc" stop-opacity=".5"/><stop offset="100%" stop-color="#45f0fc" stop-opacity="0"/></radialGradient>
+    <radialGradient id="halo-2"><stop offset="38%" stop-color="#297ffb" stop-opacity=".5"/><stop offset="100%" stop-color="#297ffb" stop-opacity="0"/></radialGradient>
+    <radialGradient id="halo-3"><stop offset="38%" stop-color="#af2ffb" stop-opacity=".5"/><stop offset="100%" stop-color="#af2ffb" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g id="sun">
+  <path id="arc-1" fill="url(#arc-1-colour)" d="M227.8 72.6 A171.2 171.2 0 0 1 370 327.3 L353.4 318 A153.3 153.3 0 0 0 227 90.1 Z"/>
+  <path id="arc-2" fill="url(#arc-2-colour)" d="M366.3 325 A156.8 156.8 0 0 1 87.8 324.8 L104.7 315.7 A139.3 139.3 0 0 0 348.7 315.5 Z"/>
+  <path id="arc-3" fill="url(#arc-3-colour)" d="M84.1 327.6 A166.2 166.2 0 0 1 227.5 73.6 L227.3 91.4 A148.5 148.5 0 0 0 99.7 318 Z"/>
+  </g>
+</svg>
+<svg viewBox="20 34.5 413 413" fill="#fcfcfe">
+  <circle cx="227.4" cy="82.6" r="26.6" fill="#131c46"/><circle cx="227.4" cy="82.6" r="14.8" fill="#2a3566"/>
+  <circle class="halo" cx="227.4" cy="82.6" r="62" fill="url(#halo-1)" opacity="0"/>
+  <g id="node-1" class="lit" opacity="0"><circle cx="227.4" cy="82.6" r="27.2" fill="url(#node-1-colour)"/><circle cx="227.4" cy="82.6" r="15.2"/><circle cx="227.4" cy="82.6" r="27.3" fill="none" stroke="#0b5a78" stroke-width=".9" stroke-opacity=".45"/></g>
+  <circle cx="93" cy="322.1" r="26.6" fill="#131c46"/><circle cx="93" cy="322.1" r="14.8" fill="#2a3566"/>
+  <circle class="halo" cx="93" cy="322.1" r="62" fill="url(#halo-2)" opacity="0"/>
+  <g id="node-2" class="lit" opacity="0"><circle cx="93" cy="322.1" r="26.7" fill="url(#node-2-colour)"/><circle cx="93" cy="322.1" r="14.9"/></g>
+  <circle cx="360.7" cy="322.1" r="26.6" fill="#131c46"/><circle cx="360.7" cy="322.1" r="14.8" fill="#2a3566"/>
+  <circle class="halo" cx="360.7" cy="322.1" r="62" fill="url(#halo-3)" opacity="0"/>
+  <g id="node-3" class="lit" opacity="0"><circle cx="360.7" cy="322.1" r="26.9" fill="url(#node-3-colour)"/><circle cx="360.7" cy="322.1" r="14.9"/></g>
+</svg>
+<svg id="cat" viewBox="20 34.5 413 413" fill="#fcfcfe">
+  <g id="patches">
+      <path id="patch-orange" fill="#f8911f" d="M158 239.4 C167.5 231.6 174 227.6 181 226 C205.2 221.6 222.6 209.4 228 186 H181 C168 187 158 199 158 211.5 Z"/>
+      <path id="patch-cream" fill="#fce7c1" d="M233.2 313 C237.8 296.5 246.6 285.6 257.2 278.7 C267.5 272 280 268.2 296 267.2 V290 C295 304 284 313 270 313 Z"/>
+    </g>
+  <path id="chip" fill-rule="evenodd" d="M153.4 167 C153.4 158.4 159.6 151.8 168 151.8 C172.8 151.8 176.3 153.3 180.2 157 L203.4 180.4 H251.9 L274.6 157.1 C278.4 153.3 282 151.8 286.6 151.8 C295 151.8 301.6 158.4 301.6 167 V286 C301.6 305 287 319.3 269.6 319.3 H186.2 C168 319.3 153.4 305 153.4 285.5 Z
+      M163.5 219.4 C163.5 203.6 175 190.5 190.8 190.5 H264.6 C280 190.5 291.7 203.3 291.7 218.3 V282.6 C291.7 297.6 280.5 309.2 266.5 309.2 H188.8 C174.5 309.2 163.5 297.4 163.5 284 Z
+      M164.4 194.2 V174 C164.8 167.6 166.6 164 169.8 164 C172 164 173.6 165 175.2 166.5 L189.6 181.4 C180.5 182.4 170.5 187.4 164.4 194.2 Z
+      M290.2 193.6 V173 C289.6 167 288 164 285 164 C282.8 164 281.2 165 279.6 166.7 L265.2 181.6 C274 182.4 283.5 186.5 290.2 193.6 Z"/>
+  <g id="pins">
+      <rect id="pin-left-1" x="126.9" y="219.1" width="21.9" height="12.2" rx="6"/>
+      <rect id="pin-left-2" x="126.9" y="245.1" width="21.9" height="12.2" rx="6"/>
+      <rect id="pin-left-3" x="126.9" y="271.3" width="21.9" height="12" rx="6"/>
+      <rect id="pin-right-1" x="306.4" y="219.1" width="21.3" height="12.2" rx="6"/>
+      <rect id="pin-right-2" x="306.4" y="245.1" width="21.3" height="12.2" rx="6"/>
+      <rect id="pin-right-3" x="306.4" y="271.3" width="21.3" height="12" rx="6"/>
+      <rect id="pin-bottom-1" x="194.3" y="325" width="12" height="20.2" rx="5.4"/>
+      <rect id="pin-bottom-2" x="221.4" y="325" width="12.3" height="20.2" rx="5.4"/>
+      <rect id="pin-bottom-3" x="248.6" y="325" width="12.2" height="20.2" rx="5.4"/>
+    </g>
+  <rect id="eye-left" x="196.4" y="237.3" width="12.5" height="24.3" rx="6.2"/>
+  <rect id="eye-right" x="246.7" y="237.3" width="12.7" height="24.3" rx="6.3"/>
+  <g id="shut" opacity="0"><rect x="195" y="252" width="15.3" height="4.8" rx="2.4"/><rect x="245.4" y="252" width="15.3" height="4.8" rx="2.4"/></g>
+</svg>
+<svg id="zzz" viewBox="20 34.5 413 413" fill="none" stroke="#b9c6ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M221 163 h7 l-7 8 h7"/><path d="M231 143 h9 l-9 10.5 h9"/><path d="M243 119 h11.5 l-11.5 13 h11.5"/>
+</svg>
+</div>
+<div id="land"></div>
+<main>
+  <div id="heads">
+    <div class="n"><h1>Good night</h1><p class="small">The cat is asleep.</p></div>
+    <div class="d"><p class="small">Good morning</p><h1>SDV EveryWare</h1><a href="https://github.com/sdv-everyware" target="_blank" rel="noopener noreferrer">github.com/sdv-everyware</a></div>
+  </div>
+  <div id="you" aria-live="polite">
+    <button id="join" type="button">Join</button>
+    <p id="number" hidden></p>
+    <p id="hint" hidden></p>
+  </div>
+</main>
+<script>
+'use strict';
+const PREVIEW = false;
+const $ = (id) => document.getElementById(id);
+const clamp = (x) => Math.min(1, Math.max(0, x));
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+// ---- the sky: one number, 0 night to 1 day, so that a change of mind never jumps --------
+
+const DAWN_S = 3.8;
+const DUSK_S = 2.8;
+let at = 0;
+let to = 0;
+let last = 0;
+let first = true;
+let running = false;
+let mine = -1; // which of the three lights of the logo is this phone's
+let glow = 0; // and how far it is lit
+
+for (let i = 0; i < 70; i++) {
+  const s = document.createElement('span');
+  const size = 1 + ((i * 7) % 3) * 0.5;
+  const [x, y] = [(i * 61.8034) % 100, ((i * 37.7) % 71) + 1];
+  s.style.cssText = `width:${size}px;height:${size}px;left:${x}%;top:${y}%;opacity:${0.35 + ((i * 13) % 7) / 11}`;
+  $('stars').append(s);
+}
+
+const mix = (a, b, x) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * x)).join(',')})`;
+const parts = (s) => [...document.querySelectorAll(s)];
+const nodes = parts('.lit');
+const halos = parts('.halo');
+const eyes = [$('eye-left'), $('eye-right')].map((e) => ({ e, x: +e.getAttribute('x'), y: +e.getAttribute('y'), w: +e.getAttribute('width'), h: +e.getAttribute('height') }));
+
+// the eyes: 0 a short flat stroke, 1 as in the logo
+function look(open) {
+  for (const { e, x, y, w, h } of eyes) {
+    const tall = 4.8 + (h - 4.8) * open;
+    const wide = 15.3 + (w - 15.3) * open;
+    const put = { x: x + (w - wide) / 2, y: 254.4 + (y + h / 2 - 254.4) * open - tall / 2, width: wide, height: tall, rx: Math.min(wide, tall) / 2 };
+    for (const k in put) e.setAttribute(k, put[k].toFixed(2));
+  }
+}
+
+function draw() {
+  const move = !still.matches;
+  const line = (from, till) => clamp((at - from) / (till - from));
+  const part = (from, till) => { const x = line(from, till); return x * x * (3 - 2 * x); };
+  const fade = part(0.1, 0.9);
+  $('stars').style.opacity = 1 - part(0, 0.4);
+  $('dawn').style.opacity = part(0.04, 0.5);
+  $('day').style.opacity = part(0.42, 0.95);
+  drawRing();
+  $('glow').style.opacity = part(0.55, 0.95);
+  $('outline').style.opacity = 0.75 * (1 - part(0.5, 0.75));
+  nodes.forEach((n, i) => {
+    const own = i === mine ? glow : 0;
+    const lit = Math.max(own, move ? part(0.6 + 0.03 * i, 0.72 + 0.03 * i) : fade);
+    n.setAttribute('opacity', lit);
+    halos[i].setAttribute('opacity', own * (1 - part(0.05, 0.5)));
+  });
+  // awake: the eyes open, one blink, open
+  look(move ? part(0.8, 0.87) * (1 - 0.92 * part(0.905, 0.93) * (1 - part(0.935, 0.97))) : 1);
+  for (const { e } of eyes) e.style.opacity = move ? 1 : fade;
+  $('shut').setAttribute('opacity', move ? 0 : 1 - fade);
+  $('cat').style.setProperty('--asleep', 1 - part(0.5, 0.78));
+  $('zzz').style.opacity = 1 - part(0, move ? 0.2 : 0.5);
+  $('stage').classList.toggle('awake', at === 1);
+  $('land').style.background = at < 0.5 ? mix([4, 8, 30], [84, 62, 118], part(0.08, 0.5)) : mix([84, 62, 118], [240, 246, 252], part(0.5, 0.86));
+  const [n, d] = $('heads').children;
+  n.style.opacity = 1 - part(0, 0.25);
+  d.style.opacity = part(0.84, 1); // when the logo is whole
+  n.inert = at > 0.5;
+  d.inert = at < 0.84;
+  $('you').classList.toggle('day', at > 0.52);
+  $('you').style.opacity = 1 - clamp(1.25 - Math.abs(at - 0.52) / 0.12); // the colour changes unseen
+  document.querySelector('meta[name=theme-color]').content = mix([1, 5, 30], [4, 48, 107], part(0.1, 0.95));
+}
+
+// ---- the ring: points of light, like the phones of the hall, gather and melt into it --------
+// One canvas over the sky, in the units of the logo; at the end the real shapes take over.
+
+const fx = $('fx');
+const g = fx.getContext('2d');
+const [CX, CY, R] = [225.4, 240.6, 157.5]; // the middle of the ring
+const FULL = Math.PI * 2;
+const MAX_PIXELS = 1.2e6; // enough for soft lights, little enough for a cheap phone
+const smooth = (x) => ((x = clamp(x)), x * x * (3 - 2 * x));
+let unit = 1; // canvas pixels to one unit of the logo
+let left = 0;
+let top_ = 0;
+let rim = Infinity; // beside the words the lights fade out before the canvas ends
+let ring, warm, blob, tints;
+
+const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.ceil(w), height: Math.ceil(h) });
+
+function spot(size, stops) {
+  const c = canvas(size, size);
+  const x = c.getContext('2d');
+  const f = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  for (const [o, colour] of stops) f.addColorStop(o, colour);
+  x.fillStyle = f;
+  x.fillRect(0, 0, size, size);
+  return c;
+}
+
+function put(s, x, y, r, a) {
+  if (a < 0.004) return;
+  g.globalAlpha = Math.min(1, a);
+  g.drawImage(s, x - r, y - r, 2 * r, 2 * r);
+}
+
+function fit() {
+  const s = $('stage').getBoundingClientRect();
+  const r = fx.getBoundingClientRect();
+  const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (r.width * r.height)));
+  fx.width = Math.round(r.width * d);
+  fx.height = Math.round(r.height * d);
+  unit = (s.width / 413) * d;
+  left = (s.left - r.left) * d - 20 * unit;
+  top_ = (s.top - r.top) * d - 34.5 * unit;
+  rim = r.width < innerWidth - 1 ? (fx.width - left) / unit : Infinity;
+  // the ring once as a picture, from the shapes of the logo in this page
+  ring = canvas(460 * unit, 460 * unit);
+  const x = ring.getContext('2d');
+  x.scale(unit, unit);
+  for (const p of parts('#sun path')) {
+    const c = document.getElementById(p.getAttribute('fill').slice(5, -1));
+    const f = x.createLinearGradient(...['x1', 'y1', 'x2', 'y2'].map((a) => +c.getAttribute(a)));
+    for (const stop of c.children) f.addColorStop(parseFloat(stop.getAttribute('offset')) / 100, stop.getAttribute('stop-color'));
+    x.fillStyle = f;
+    x.fill(new Path2D(p.getAttribute('d')));
+  }
+  warm = spot(96, [[0, '#fffaf0'], [0.16, '#fff0cf'], [0.26, '#ffdca08c'], [0.55, '#ffcf8a2a'], [1, '#ffcf8a00']]);
+  blob = spot(96, [[0, '#ffff'], [0.45, '#fffc'], [0.75, '#fff4'], [1, '#fff0']]);
+  const all = x.getImageData(0, 0, ring.width, ring.height);
+  tints = Array.from({ length: 36 }, (_, i) => {
+    const a = (i / 36) * FULL;
+    const at = 4 * (Math.floor((CY + R * Math.sin(a)) * unit) * all.width + Math.floor((CX + R * Math.cos(a)) * unit));
+    const c = all.data.slice(at, at + 3).join(',');
+    return spot(64, [[0, '#fff'], [0.14, '#fff'], [0.28, `rgba(${c},.75)`], [0.6, `rgba(${c},.2)`], [1, `rgba(${c},0)`]]);
+  });
+}
+
+// every point has its own way and its own moment; the same ones each time
+const rnd = (i, k) => {
+  const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+const points = Array.from({ length: 84 }, (_, i) => {
+  const a = ((i + 0.5 * rnd(i, 1)) / 84) * FULL;
+  const far = R + 150 + 190 * rnd(i, 2);
+  const turn = a + (rnd(i, 3) - 0.5) * 1.1;
+  return {
+    x: CX + R * Math.cos(a), y: CY + R * Math.sin(a), a,
+    sx: CX + far * Math.cos(turn), sy: CY + far * Math.sin(turn),
+    bend: (rnd(i, 4) - 0.5) * 90, from: 0.03 + 0.2 * rnd(i, 5), long: 0.34 + 0.08 * rnd(i, 6), size: 13 + 9 * rnd(i, 7),
+    tint: Math.round((a / FULL) * 36) % 36, rank: i % 3, here: 1,
+  };
+});
+
+// a slow phone gets fewer points, 84, 56 or 28, never a longer morning
+let crowd = 3;
+let late = 0;
+function pace(ms) {
+  late = ms > 28 ? late + 1 : Math.max(0, late - 0.5);
+  if (late >= 4 && crowd > 1) {
+    crowd -= 1;
+    late = 0;
+  }
+  for (const p of points) p.here = clamp(p.here + ((p.rank < crowd ? 1 : -1) * ms) / 250); // those who go fade
+}
+
+function drawRing() {
+  const part = (from, till) => smooth((at - from) / (till - from));
+  const live = at > 0.02 && at < 0.82 && !still.matches;
+  $('sun').style.opacity = still.matches ? part(0.1, 0.9) : part(0.76, 0.81);
+  fx.style.visibility = live ? 'visible' : 'hidden';
+  if (!live) return;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, fx.width, fx.height);
+  g.setTransform(unit, 0, 0, unit, left, top_);
+  // where a point has settled the ring comes through, wider and wider
+  for (const p of points) {
+    const m = smooth((at - p.from - p.long * 0.86) / 0.24);
+    if (m) put(blob, p.x, p.y, 6 + 34 * m, m * 1.4 * p.here);
+  }
+  const whole = part(0.66, 0.78);
+  if (whole) {
+    g.globalAlpha = whole;
+    g.fillStyle = '#fff';
+    g.fillRect(20, 34, 413, 420);
+  }
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-in';
+  g.drawImage(ring, 0, 0, ring.width / unit, ring.height / unit);
+  g.globalCompositeOperation = 'source-over';
+  for (const p of points) {
+    const t = smooth((at - p.from) / p.long);
+    const b = Math.sin(t * Math.PI) * p.bend;
+    const x = p.sx + (p.x - p.sx) * t - Math.sin(p.a) * b;
+    const y = p.sy + (p.y - p.sy) * t + Math.cos(p.a) * b;
+    const seen = p.here * smooth((at - p.from) / 0.1) * (1 - smooth((at - p.from - p.long * 0.95) / 0.2)) * smooth((rim - x - 10) / 40);
+    put(warm, x, y, p.size, seen * (1 - t * t));
+    put(tints[p.tint], x, y, p.size, seen * t * t);
+  }
+}
+
+// no star behind the words or the logo
+function clearStars() {
+  const land = $('land').getBoundingClientRect().top - 12;
+  const kept = [$('stage'), document.querySelector('main')].map((e) => e.getBoundingClientRect());
+  for (const s of $('stars').children) {
+    const r = s.getBoundingClientRect();
+    s.style.visibility = r.bottom > land || kept.some((k) => r.right > k.left && r.left < k.right && r.bottom > k.top && r.top < k.bottom) ? 'hidden' : '';
+  }
+}
+addEventListener('resize', () => {
+  clearStars();
+  fit();
+  draw();
+});
+clearStars();
+fit();
+
+function frame(now) {
+  const dt = Math.max(0, now - last) / 1000; // by the clock: late frames or a sleeping page make it no longer
+  if (at !== to) pace(dt * 1000);
+  last = now;
+  at = to > at ? Math.min(to, at + dt / DAWN_S) : Math.max(to, at - dt / DUSK_S);
+  glow = Math.min(mine < 0 ? 0 : 1, glow + dt / 0.9);
+  draw();
+  running = at !== to || (mine >= 0 && glow < 1);
+  if (running) requestAnimationFrame(frame);
+}
+function run() {
+  if (running) return;
+  running = true;
+  last = performance.now();
+  requestAnimationFrame(frame);
+}
+
+function show(mode) {
+  const target = mode === 'day' ? 1 : 0;
+  if (first) at = target; // who comes late sees what is, not how it came
+  first = false;
+  to = target;
+  if (at === to) return draw();
+  run();
+}
+draw();
+
+// ---- the screen stays on -----------------------------------------------------------------
+
+let joined = false;
+let lock = null;
+let canStayOn = true;
+async function stayOn() {
+  if (!joined || document.hidden || (lock && !lock.released)) return;
+  try {
+    lock = await navigator.wakeLock.request('screen');
+    canStayOn = true;
+  } catch {
+    canStayOn = false; // no such thing here, or a phone that saves power
+  }
+  tell();
+}
+
+// ---- the line to the hall ----------------------------------------------------------------
+
+let source = null;
+let token = '';
+let number = 0;
+let seated = false;
+let heard = 0;
+let retry = 0;
+let tries = 0;
+try {
+  token = sessionStorage.getItem('light') || '';
+} catch {}
+
+function tell() {
+  $('join').hidden = joined;
+  $('number').hidden = !joined;
+  $('number').textContent = number ? `You are light ${number}` : 'You are one of the lights'; // more phones than seats
+  if (seated && mine < 0) {
+    mine = number ? (number - 1) % 3 : 0;
+    run();
+  }
+  const hint = !PREVIEW && tries > 1 ? 'Connecting again…' : !joined ? '' : canStayOn ? 'Keep this page open.' : 'Tap the screen now and then, so that it stays on.';
+  $('hint').hidden = !hint;
+  $('hint').textContent = hint;
+}
+
+function connect() {
+  clearTimeout(retry);
+  retry = 0;
+  source?.close();
+  heard = Date.now();
+  source = new EventSource(joined ? `/events?join=1&t=${encodeURIComponent(token)}` : '/events');
+  const on = (name, f) =>
+    source.addEventListener(name, (e) => {
+      heard = Date.now();
+      tries = 0;
+      f(JSON.parse(e.data));
+      tell();
+    });
+  on('mode', show);
+  on('beat', () => {});
+  on('light', (l) => {
+    ({ token, number } = l);
+    seated = true;
+    try {
+      sessionStorage.setItem('light', token);
+    } catch {}
+  });
+  source.onerror = again;
+}
+
+function again() {
+  source?.close();
+  clearTimeout(retry);
+  tries += 1;
+  tell();
+  // spread out: a whole hall comes back at once after a drop
+  retry = setTimeout(connect, 300 + Math.random() * Math.min(8000, 700 * 2 ** Math.min(tries, 4)));
+}
+
+if (!PREVIEW) {
+  connect();
+  setInterval(async () => {
+    if (document.hidden) return;
+    if (retry) return;
+    if (Date.now() - heard > 10_000) return again(); // open, but nobody there
+    if (!joined || !token) return;
+    try {
+      const r = await fetch(`/here?t=${encodeURIComponent(token)}`, { cache: 'no-store' });
+      if (r.status === 410) connect();
+    } catch {}
+  }, 4000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    stayOn();
+    connect(); // unlocked: whatever was missed comes with the new stream
+  });
+}
+
+$('join').addEventListener('click', (e) => {
+  e.stopPropagation();
+  joined = true;
+  if (PREVIEW) [number, seated] = [42, true];
+  tell();
+  stayOn();
+  if (!PREVIEW) connect();
+});
+document.addEventListener('click', stayOn);
+
+if (PREVIEW) {
+  show('night');
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('a')) show(to ? 'night' : 'day');
+  });
+}
+</script>
+</body>
+</html>

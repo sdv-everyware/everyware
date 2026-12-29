@@ -12,7 +12,8 @@
 
 //! AutomationsServiceBundle: what the house does by itself. It keeps the scenes, the rules, the
 //! presence and the activity log in its own directory and publishes them on the topic
-//! `automations` (catalog/automations.proto, catalog/everyware.vsidl); it looks at the clock and
+//! `automations`, and what begins on `automations-started` (catalog/automations.proto,
+//! catalog/everyware.vsidl); it looks at the clock and
 //! at the Matter devices, and what is due it does through the MatterService, as the screen does.
 //! The screen runs a scene, sets the presence and edits the rules through the AutomationsService
 //! (catalog/automations_service.proto), which only the screen's bridge may call. README.md has
@@ -29,7 +30,7 @@ use everyware_automations_engine::caller_allowed;
 use everyware_automations_engine::house::{House, Run};
 use everyware_automations_engine::triggers::Now;
 use everyware_bundle_store::Store;
-use everyware_catalog::automations::{AutomationTarget, Automations};
+use everyware_catalog::automations::{AutomationStarted, AutomationTarget, Automations};
 use everyware_catalog::automations_service::{
     AutomationsCreateRule, AutomationsDeleteRule, AutomationsResult, AutomationsRunScene, AutomationsSetPresence, AutomationsSetRuleEnabled, AutomationsUpdateRule,
 };
@@ -137,6 +138,10 @@ async fn sdv_main(comms: Arc<dyn Communicate>, store: Store) -> SdvResult<()> {
         error!("Failed to create publisher Automations#automations: {e:?}");
         e
     })?;
+    let starts = clientlib::create_publisher(comms.as_ref(), PublisherDescriptors::<AutomationStarted>::AUTOMATIONS_STARTED).await.map_err(|e| {
+        error!("Failed to create publisher AutomationStarted#automations-started: {e:?}");
+        e
+    })?;
     info!("serving AutomationsService on the channel automations");
 
     let matter = Arc::new(OnceLock::new());
@@ -150,7 +155,7 @@ async fn sdv_main(comms: Arc<dyn Communicate>, store: Store) -> SdvResult<()> {
         find_matter(comms.clone(), matter.clone()),
         follow_devices(comms, devices_tx),
         handle_runs(runs, matter, done_tx),
-        handle_house(house, publisher, asked, devices, runs_tx, done),
+        handle_house(house, publisher, starts, asked, devices, runs_tx, done),
     );
     Ok(())
 }
@@ -173,6 +178,7 @@ fn now(start: Instant) -> Now {
 async fn handle_house(
     mut house: House,
     publisher: Publisher<Automations>,
+    starts: Publisher<AutomationStarted>,
     mut asked: mpsc::Receiver<Asked>,
     mut devices: mpsc::Receiver<MatterDevices>,
     runs: mpsc::Sender<Run>,
@@ -211,9 +217,13 @@ async fn handle_house(
             }
         };
         for run in due {
-            if let Err(e) = runs.try_send(run) {
+            let say = |started: &AutomationStarted| {
+                if let Err(e) = starts.publish(started) {
+                    error!("Failed to publish on AutomationStarted#automations-started: {e:?}");
+                }
+            };
+            if let Some(run) = run.begin(say, |run| runs.try_send(run).map_err(|e| e.into_inner())) {
                 warn!("too much to do at once: a run is left out");
-                let run = e.into_inner();
                 let failed = run.orders.iter().map(|o| o.target.clone()).collect();
                 house.done(run, failed);
             }

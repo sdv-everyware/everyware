@@ -48,3 +48,15 @@ rust_ffi_shared {
         },
     },
 }
+
+rust_test_host {
+    name: "everyware_dashboard_bundle_test",
+    srcs: ["src/host_tests.rs"],
+    rustlibs: [
+        "libeveryware_catalog",
+        "libfutures_util",
+        "liblog_rust",
+        "libtokio",
+    ],
+    test_suites: ["general-tests"],
+}

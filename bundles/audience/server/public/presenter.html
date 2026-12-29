@@ -1,0 +1,296 @@
+<!doctype html>
+<!--
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presenter</title>
+<style>
+* { box-sizing: border-box; margin: 0; }
+body { font: 18px/1.4 system-ui, sans-serif; background: #0d1430; color: #eef2ff; min-height: 100vh; display: flex; flex-wrap: wrap; gap: 48px; align-items: center; justify-content: center; padding: 32px; }
+#qr { background: #fff; width: min(56vh, 86vw); aspect-ratio: 1; border-radius: 16px; display: block; }
+#url { margin-top: 12px; text-align: center; font-weight: 600; font-size: 22px; overflow-wrap: anywhere; }
+section { width: 380px; }
+form { margin-top: 20px; }
+#count { font-size: 112px; line-height: 1; font-weight: 750; font-variant-numeric: tabular-nums; }
+button { font: inherit; font-weight: 650; padding: 14px 26px; border-radius: 999px; border: 2px solid #8fa3dd; background: none; color: inherit; margin: 20px 10px 0 0; min-width: 130px; cursor: pointer; }
+button[aria-pressed=true] { background: #ffe3a0; border-color: #ffe3a0; color: #16264d; }
+button:focus-visible, input:focus-visible { outline: 3px solid #6aa5ff; outline-offset: 3px; }
+#lights { margin-top: 18px; font-size: 15px; opacity: 0.8; max-height: 130px; overflow: auto; }
+#state, #line { min-height: 26px; margin-top: 8px; color: #ffb4a8; }
+input { font: inherit; width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #8fa3dd; background: #17204a; color: inherit; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div><svg id="qr" role="img" aria-label="QR code of the audience page"></svg><p id="url">%PUBLIC_URL%</p></div>
+<section>
+  <p id="count">0</p><p>lights in the hall</p>
+  <form id="ask"><label>Secret<input id="secret" type="password" autocomplete="off"></label></form>
+  <div id="keys" hidden><button id="night" type="button" aria-pressed="false">Night (N)</button><button id="day" type="button" aria-pressed="false">Day (D)</button></div>
+  <p id="lights"></p>
+  <p id="state" role="status"></p><p id="line" role="status"></p>
+</section>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+
+// ---- QR code: bytes, error correction M, versions 1 to 10 -------------------------------
+
+function qrCode(text) {
+  const data = new TextEncoder().encode(text);
+  const EC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26];
+  const BLOCKS = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
+  const total = (v) => {
+    let bits = (16 * v + 128) * v + 64;
+    if (v >= 2) {
+      const n = Math.floor(v / 7) + 2;
+      bits -= (25 * n - 10) * n - 55;
+      if (v >= 7) bits -= 36;
+    }
+    return bits >> 3;
+  };
+  const room = (v) => total(v) - EC[v] * BLOCKS[v];
+  let v = 1;
+  while (v <= 10 && data.length + (v < 10 ? 2 : 3) > room(v)) v++;
+  if (v > 10) throw new Error('the address is too long for the QR code');
+
+  const bits = [];
+  const put = (value, n) => {
+    for (let i = n - 1; i >= 0; i--) bits.push((value >> i) & 1);
+  };
+  put(4, 4);
+  put(data.length, v < 10 ? 8 : 16);
+  data.forEach((b) => put(b, 8));
+  put(0, Math.min(4, room(v) * 8 - bits.length));
+  put(0, (8 - (bits.length % 8)) % 8);
+  for (let pad = 0xec; bits.length < room(v) * 8; pad ^= 0xec ^ 0x11) put(pad, 8);
+  const words = [];
+  for (let i = 0; i < bits.length; i += 8) words.push(parseInt(bits.slice(i, i + 8).join(''), 2));
+
+  const mul = (a, b) => {
+    let r = 0;
+    for (let i = 7; i >= 0; i--) {
+      r = (r << 1) ^ ((r >> 7) * 0x11d);
+      if ((b >> i) & 1) r ^= a;
+    }
+    return r;
+  };
+  const poly = Array(EC[v]).fill(0);
+  poly[EC[v] - 1] = 1;
+  let root = 1;
+  for (let i = 0; i < EC[v]; i++) {
+    for (let j = 0; j < poly.length; j++) poly[j] = mul(poly[j], root) ^ (poly[j + 1] ?? 0);
+    root = mul(root, 2);
+  }
+  const rest = (block) => {
+    const r = Array(EC[v]).fill(0);
+    for (const b of block) {
+      const f = b ^ r.shift();
+      r.push(0);
+      poly.forEach((c, i) => (r[i] ^= mul(c, f)));
+    }
+    return r;
+  };
+  const n = BLOCKS[v];
+  const short = Math.floor(total(v) / n) - EC[v];
+  const long = total(v) % n; // the last `long` blocks have one word more
+  const blocks = [];
+  for (let i = 0, k = 0; i < n; i++) {
+    const len = short + (i >= n - long ? 1 : 0);
+    blocks.push(words.slice(k, k + len));
+    k += len;
+  }
+  const checks = blocks.map(rest);
+  const out = [];
+  for (let i = 0; i <= short; i++) for (const b of blocks) if (i < b.length) out.push(b[i]);
+  for (let i = 0; i < EC[v]; i++) for (const c of checks) out.push(c[i]);
+
+  const size = 17 + 4 * v;
+  const grid = Array.from({ length: size }, () => Array(size).fill(0));
+  const fixed = Array.from({ length: size }, () => Array(size).fill(false));
+  const set = (x, y, on) => {
+    if (x < 0 || y < 0 || x >= size || y >= size) return;
+    grid[y][x] = on ? 1 : 0;
+    fixed[y][x] = true;
+  };
+  for (let i = 0; i < size; i++) {
+    set(6, i, i % 2 === 0);
+    set(i, 6, i % 2 === 0);
+  }
+  for (const [cx, cy] of [[3, 3], [size - 4, 3], [3, size - 4]])
+    for (let y = -4; y <= 4; y++)
+      for (let x = -4; x <= 4; x++) {
+        const d = Math.max(Math.abs(x), Math.abs(y));
+        set(cx + x, cy + y, d !== 2 && d !== 4);
+      }
+  if (v > 1) {
+    const count = Math.floor(v / 7) + 2;
+    const step = Math.ceil((size - 13) / (count * 2 - 2)) * 2;
+    const spots = [6];
+    for (let i = 0; i < count - 1; i++) spots.splice(1, 0, size - 7 - i * step);
+    for (const cy of spots)
+      for (const cx of spots) {
+        if ((cx === 6 && (cy === 6 || cy === size - 7)) || (cy === 6 && cx === size - 7)) continue;
+        for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) set(cx + x, cy + y, Math.max(Math.abs(x), Math.abs(y)) !== 1);
+      }
+  }
+  const format = (mask) => {
+    let r = mask; // level M is 00
+    for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >> 9) * 0x537);
+    const f = ((mask << 10) | r) ^ 0x5412;
+    const bit = (i) => (f >> i) & 1;
+    for (let i = 0; i <= 5; i++) set(8, i, bit(i));
+    set(8, 7, bit(6));
+    set(8, 8, bit(7));
+    set(7, 8, bit(8));
+    for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+    for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(i));
+    for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(i));
+    set(8, size - 8, 1);
+  };
+  format(0);
+  if (v >= 7) {
+    let r = v;
+    for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >> 11) * 0x1f25);
+    const w = (v << 12) | r;
+    for (let i = 0; i < 18; i++) {
+      const a = size - 11 + (i % 3);
+      const b = Math.floor(i / 3);
+      set(a, b, (w >> i) & 1);
+      set(b, a, (w >> i) & 1);
+    }
+  }
+  let k = 0;
+  for (let right = size - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let i = 0; i < size; i++)
+      for (let j = 0; j < 2; j++) {
+        const x = right - j;
+        const y = ((right + 1) & 2) === 0 ? size - 1 - i : i;
+        if (!fixed[y][x] && k < out.length * 8) {
+          grid[y][x] = (out[k >> 3] >> (7 - (k & 7))) & 1;
+          k++;
+        }
+      }
+  }
+  const MASKS = [
+    (x, y) => (x + y) % 2, (x, y) => y % 2, (x) => x % 3, (x, y) => (x + y) % 3,
+    (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2, (x, y) => ((x * y) % 2) + ((x * y) % 3),
+    (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2, (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2,
+  ];
+  const flip = (m) => {
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fixed[y][x] && MASKS[m](x, y) === 0) grid[y][x] ^= 1;
+  };
+  const penalty = () => {
+    let p = 0;
+    let dark = 0;
+    for (const line of [...grid, ...grid.map((_, x) => grid.map((row) => row[x]))]) {
+      const s = line.join('');
+      for (const run of s.match(/0{5,}|1{5,}/g) || []) p += run.length - 2;
+      for (let i = 0; i + 11 <= size; i++) if (['10111010000', '00001011101'].includes(s.substr(i, 11))) p += 40;
+    }
+    for (let y = 0; y < size; y++)
+      for (let x = 0; x < size; x++) {
+        dark += grid[y][x];
+        if (x && y && grid[y][x] === grid[y - 1][x] && grid[y][x] === grid[y][x - 1] && grid[y][x] === grid[y - 1][x - 1]) p += 3;
+      }
+    return p + Math.floor(Math.abs((dark * 20) / (size * size) - 10)) * 10;
+  };
+  let best = 0;
+  let least = Infinity;
+  for (let m = 0; m < 8; m++) {
+    flip(m);
+    format(m);
+    const p = penalty();
+    if (p < least) [best, least] = [m, p];
+    flip(m);
+  }
+  flip(best);
+  format(best);
+  return grid;
+}
+
+{
+  const grid = qrCode($('url').textContent);
+  const side = grid.length + 8;
+  $('qr').setAttribute('viewBox', `-4 -4 ${side} ${side}`);
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', grid.flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : ''))).join(''));
+  $('qr').append(path);
+}
+
+// ---- the hall ----------------------------------------------------------------------------
+
+let secret = '';
+let now = 'night';
+let heard = 0;
+let source = null;
+
+function connect() {
+  source?.close();
+  heard = Date.now();
+  source = new EventSource('/presenter/stream');
+  source.addEventListener('state', (e) => {
+    heard = Date.now();
+    const { mode, online, lights } = JSON.parse(e.data);
+    now = mode;
+    $('count').textContent = online;
+    $('lights').textContent = lights.join('  ');
+    $('night').setAttribute('aria-pressed', mode === 'night');
+    $('day').setAttribute('aria-pressed', mode === 'day');
+  });
+  source.addEventListener('beat', () => (heard = Date.now()));
+}
+connect();
+setInterval(() => {
+  const quiet = Date.now() - heard > 9000;
+  $('line').textContent = quiet ? 'No connection, trying again.' : '';
+  if (quiet) connect();
+}, 3000);
+
+async function say(mode) {
+  try {
+    const r = await fetch('/mode', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode }),
+    });
+    $('state').textContent = r.ok ? '' : r.status === 401 ? 'This is not the secret.' : `The server said ${r.status}.`;
+    $('ask').hidden = r.ok || r.status !== 401;
+    $('keys').hidden = !$('ask').hidden;
+    return r.ok;
+  } catch {
+    $('state').textContent = 'Not sent: no connection.';
+    return false;
+  }
+}
+
+$('ask').addEventListener('submit', (e) => {
+  e.preventDefault();
+  secret = $('secret').value.trim();
+  $('secret').value = '';
+  if (secret) say(now); // changes nothing, only tries the secret
+});
+$('night').addEventListener('click', () => say('night'));
+$('day').addEventListener('click', () => say('day'));
+document.addEventListener('keydown', (e) => {
+  if ($('keys').hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'n' || e.key === 'N') say('night');
+  if (e.key === 'd' || e.key === 'D') say('day');
+});
+</script>
+</body>
+</html>

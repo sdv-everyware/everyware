@@ -69,9 +69,11 @@ screen never waits for a connect that never started (decisions.md, 2026-11-06).
   reaches the screen at once instead of with the next new value. A bundle publishes nothing
   before its first read of this run, so the screen does not start with the values of the run
   before. What the bridge holds is as old as the publisher's last message: when one bundle
-  starts again, its last value stays here until its next one.
+  starts again, its last value stays here until its next one. The topic `audience` is the
+  exception: a count of phones is right only now, so when its publisher is gone the screen gets the
+  hall as not heard (`src/hall.rs`; `m everyware_dashboard_bundle_test` on the host).
 - `interfaces/screen`: the two AIDL interfaces, and `link/`, the screen's side as a crate.
-- `apex/permissions.textproto`: subscriber of the eight topics, client of
+- `apex/permissions.textproto`: subscriber of the nine topics, client of
   `com.everyware.WifiService` on the channel `wifi`, of `com.everyware.MatterService` on the
   channel `matter`, of `com.everyware.CalendarService` on the channel `calendar` and of
   `com.everyware.AutomationsService` on the channel `automations`.

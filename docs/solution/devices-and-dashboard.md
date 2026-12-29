@@ -54,6 +54,7 @@ the device sheet `#device` (`#device-content`, sheet-patch.js), the panel `#pane
 | Outdoor 18° · Partly cloudy | Weather | `weather` | |
 | Agenda (right column) | Calendar (`bundles/calendar`) | `agenda` | `CalendarService`: `Respond`, `Delete` (with write access) |
 | Scenes, routines, Recent activity, presence | Automations (`bundles/automations`) | `automations` | `AutomationsService`: `RunScene`, `SetPresence`, `SetRuleEnabled`, `CreateRule`, `UpdateRule`, `DeleteRule` |
+| The Audience tab, only with a server for it | Audience (`bundles/audience`) | `audience` | |
 | Clock | system | | |
 
 A scene shows the architecture best: a tap on "Good morning" calls Automations,

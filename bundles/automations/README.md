@@ -16,7 +16,9 @@
 
 `AutomationsServiceBundle` (APEX `com.everyware.automations`) is what the house does by itself.
 It keeps the scenes, the routines (rules), the presence and the activity log, and publishes them
-as one message on the topic `automations` (`catalog/automations.proto`). It looks at the clock and
+as one message on the topic `automations` (`catalog/automations.proto`). When a scene or a routine
+begins it says so on the topic `automations-started`, before the first command; the log has it when
+it is over. It looks at the clock and
 at the Matter devices, and what is due it does through the `MatterService`, as the screen does.
 The screen gets the topic through the dashboard bundle and asks for changes through the
 `AutomationsService` (`catalog/automations_service.proto`).
@@ -70,6 +72,9 @@ house. The routines start switched off: nothing moves by itself until somebody w
 
 ## Known limits
 
+- **A start is a start.** `automations-started` says that a run was taken on, not that a device did
+  anything; a run behind another one that hangs is said at once, too, and so is one that finds
+  the queue full and is in the log as failed.
 - **One command after the other.** All runs share one queue, and a command waits up to 25 s for
   its answer. A device that hangs holds up the scenes and routines behind it, an "All off" too.
 - **"Failed" can still happen.** When the Matter bundle stops waiting for a device it does not
@@ -105,7 +110,7 @@ for a room names a kind of device the room lacks only when nothing at all could 
   Everything takes its time as an argument.
 - `src/lib.rs`: the shell. One loop owns the house and takes every input in turn; a second one
   sends the commands, one after the other.
-- `apex/permissions.textproto`: publisher of `automations`, subscriber of `matter-devices`,
+- `apex/permissions.textproto`: publisher of `automations` and `automations-started`, subscriber of `matter-devices`,
   server of `AutomationsService`, client of `MatterService`.
 
 ## Testing

@@ -5,6 +5,9 @@
 //! per request, the body limited in size and the whole request in time. `get` follows redirects
 //! and takes only a success; `post_form`, `get_bearer` and `bearer` (an API with OAuth) follow
 //! none and hand back any status with its body, because an API says in the body why it refused.
+//! `server` is for a bundle that keeps listening to one server: a body without an end.
+
+pub mod server;
 
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full};
@@ -19,6 +22,7 @@ use std::error::Error;
 use std::fs;
 use std::pin::Pin;
 use std::time::Duration;
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpStream;
 use tokio::time::timeout;
 use tokio_openssl::SslStream;
@@ -200,29 +204,71 @@ async fn once(url: &Url, max_body: usize) -> Result<Answer> {
 
 /// One request on a new connection; the answer's head, its body still to read.
 async fn send(url: &Url, method: Method, headers: &[(&str, &str)], body: Bytes) -> Result<hyper::Response<Incoming>> {
+    let tls = connect_tls(&url.host, url.port).await?;
+    exchange(tls, &url.host, method, &url.path, headers, body).await
+}
+
+/// A TLS connection to `host`, its certificate checked against the system CA store and the name.
+async fn connect_tls(host: &str, port: u16) -> Result<SslStream<TcpStream>> {
     // The name goes through getaddrinfo(), so through dnsproxyd on a device without netd.
-    let tcp = TcpStream::connect((url.host.as_str(), url.port)).await?;
+    tls_over(TcpStream::connect((host, port)).await?, host).await
+}
+
+/// TLS over `tcp`, the certificate checked against the system CA store and the name `host`.
+async fn tls_over(tcp: TcpStream, host: &str) -> Result<SslStream<TcpStream>> {
     let mut builder = SslConnector::builder(SslMethod::tls_client())?;
     if add_system_cas(builder.cert_store_mut()) == 0 {
         warn!("no CA certificates in {CA_DIR}");
     }
     // configure() turns on SNI and host name verification for the host.
-    let ssl = builder.build().configure()?.into_ssl(&url.host)?;
+    let ssl = builder.build().configure()?.into_ssl(host)?;
     let mut tls = SslStream::new(ssl, tcp)?;
     Pin::new(&mut tls).connect().await?;
+    Ok(tls)
+}
 
-    let (mut sender, connection) = http1::handshake(TokioIo::new(tls)).await?;
+/// One request on the connection `io`; the answer's head, its body still to read.
+async fn exchange<T>(io: T, host: &str, method: Method, path: &str, headers: &[(&str, &str)], body: Bytes) -> Result<hyper::Response<Incoming>>
+where
+    T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    let (mut sender, connection) = http1::handshake(TokioIo::new(io)).await?;
     tokio::spawn(async move {
         if let Err(err) = connection.await {
             log::debug!("connection: {err}");
         }
     });
-    let mut request = Request::builder().method(method).uri(url.path.as_str()).header("host", url.host.as_str()).header("user-agent", USER_AGENT);
+    Ok(sender.send_request(request(host, method, path, headers, body)?).await?)
+}
+
+/// One request on the connection `io` and its whole answer, whatever the status. The connection
+/// is this future's own: it ends with it.
+async fn whole_exchange<T>(io: T, host: &str, method: Method, path: &str, headers: &[(&str, &str)], body: Bytes, max_body: usize) -> Result<Reply>
+where
+    T: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    let (mut sender, connection) = http1::handshake(TokioIo::new(io)).await?;
+    let request = request(host, method, path, headers, body)?;
+    let answer = async move {
+        let response = sender.send_request(request).await?;
+        let (status, content_type) = (response.status().as_u16(), content_type(&response));
+        Ok(Reply { status, content_type, body: read_body(response, max_body).await? })
+    };
+    tokio::pin!(answer);
+    tokio::select! {
+        answer = &mut answer => answer,
+        // the server closed it: what it sent before is still to read
+        _ = connection => answer.await,
+    }
+}
+
+fn request(host: &str, method: Method, path: &str, headers: &[(&str, &str)], body: Bytes) -> Result<Request<Full<Bytes>>> {
+    let mut request = Request::builder().method(method).uri(path).header("host", host).header("user-agent", USER_AGENT);
     for (name, value) in headers {
         request = request.header(*name, *value);
     }
     // an empty body sends no Content-Length on a GET, as before
-    Ok(sender.send_request(request.body(Full::new(body))?).await?)
+    Ok(request.body(Full::new(body))?)
 }
 
 /// The Content-Type header of a response, as sent.

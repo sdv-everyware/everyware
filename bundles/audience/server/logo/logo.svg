@@ -1,0 +1,61 @@
+<!--
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 460" fill="#fcfcfe">
+  <title>SDV EveryWare</title>
+  <defs>
+    <linearGradient id="arc-1-colour" gradientUnits="userSpaceOnUse" x1="158.6" y1="163.9" x2="321.2" y2="350.3">
+      <stop offset="0%" stop-color="#44ebfb"/><stop offset="12.5%" stop-color="#3dd0fd"/><stop offset="25%" stop-color="#34adfc"/><stop offset="37.5%" stop-color="#2880fb"/><stop offset="50%" stop-color="#245cfb"/><stop offset="62.5%" stop-color="#5e4cfa"/><stop offset="75%" stop-color="#9544fa"/><stop offset="87.5%" stop-color="#ba43fb"/><stop offset="100%" stop-color="#db44fc"/>
+    </linearGradient>
+    <linearGradient id="arc-2-colour" gradientUnits="userSpaceOnUse" x1="352.7" y1="343.6" x2="205.8" y2="224.6">
+      <stop offset="0%" stop-color="#bb3ffb"/><stop offset="12.5%" stop-color="#9145fa"/><stop offset="25%" stop-color="#6b48fa"/><stop offset="37.5%" stop-color="#444efa"/><stop offset="50%" stop-color="#255afb"/><stop offset="62.5%" stop-color="#2469fb"/><stop offset="75%" stop-color="#2a83fb"/><stop offset="87.5%" stop-color="#2f9afc"/><stop offset="100%" stop-color="#35b2fc"/>
+    </linearGradient>
+    <linearGradient id="arc-3-colour" gradientUnits="userSpaceOnUse" x1="229.9" y1="256.5" x2="180.8" y2="81.8">
+      <stop offset="0%" stop-color="#39c0fc"/><stop offset="12.5%" stop-color="#3dd1fd"/><stop offset="25%" stop-color="#41e0fd"/><stop offset="37.5%" stop-color="#44ebfd"/><stop offset="50%" stop-color="#47f4fd"/><stop offset="62.5%" stop-color="#48f9fd"/><stop offset="75%" stop-color="#48f9fc"/><stop offset="87.5%" stop-color="#48f8fc"/><stop offset="100%" stop-color="#48f9fc"/>
+    </linearGradient>
+    <linearGradient id="node-1-colour" gradientUnits="userSpaceOnUse" x1="243.7" y1="104.3" x2="211.1" y2="60.9"><stop stop-color="#44eafc"/><stop offset="100%" stop-color="#47f5fc"/></linearGradient>
+    <linearGradient id="node-2-colour" gradientUnits="userSpaceOnUse" x1="118.6" y1="329.5" x2="67.4" y2="314.7"><stop stop-color="#287bfb"/><stop offset="100%" stop-color="#2a84fb"/></linearGradient>
+    <linearGradient id="node-3-colour" gradientUnits="userSpaceOnUse" x1="377.9" y1="342.8" x2="343.5" y2="301.4"><stop stop-color="#ab27fb"/><stop offset="100%" stop-color="#b436fb"/></linearGradient>
+  </defs>
+  <g id="ring">
+    <path id="arc-1" fill="url(#arc-1-colour)" d="M227.8 72.6 A171.2 171.2 0 0 1 370 327.3 L353.4 318 A153.3 153.3 0 0 0 227 90.1 Z"/>
+    <path id="arc-2" fill="url(#arc-2-colour)" d="M366.3 325 A156.8 156.8 0 0 1 87.8 324.8 L104.7 315.7 A139.3 139.3 0 0 0 348.7 315.5 Z"/>
+    <path id="arc-3" fill="url(#arc-3-colour)" d="M84.1 327.6 A166.2 166.2 0 0 1 227.5 73.6 L227.3 91.4 A148.5 148.5 0 0 0 99.7 318 Z"/>
+  </g>
+  <g id="node-1"><circle cx="227.4" cy="82.6" r="27.2" fill="url(#node-1-colour)"/><circle cx="227.4" cy="82.6" r="15.2"/><circle cx="227.4" cy="82.6" r="27.3" fill="none" stroke="#0b5a78" stroke-width=".9" stroke-opacity=".45"/></g>
+  <g id="node-2"><circle cx="93" cy="322.1" r="26.7" fill="url(#node-2-colour)"/><circle cx="93" cy="322.1" r="14.9"/></g>
+  <g id="node-3"><circle cx="360.7" cy="322.1" r="26.9" fill="url(#node-3-colour)"/><circle cx="360.7" cy="322.1" r="14.9"/></g>
+  <g id="cat">
+    <g id="patches">
+      <path id="patch-orange" fill="#f8911f" d="M158 239.4 C167.5 231.6 174 227.6 181 226 C205.2 221.6 222.6 209.4 228 186 H181 C168 187 158 199 158 211.5 Z"/>
+      <path id="patch-cream" fill="#fce7c1" d="M233.2 313 C237.8 296.5 246.6 285.6 257.2 278.7 C267.5 272 280 268.2 296 267.2 V290 C295 304 284 313 270 313 Z"/>
+    </g>
+    <path id="chip" fill-rule="evenodd" d="M153.4 167 C153.4 158.4 159.6 151.8 168 151.8 C172.8 151.8 176.3 153.3 180.2 157 L203.4 180.4 H251.9 L274.6 157.1 C278.4 153.3 282 151.8 286.6 151.8 C295 151.8 301.6 158.4 301.6 167 V286 C301.6 305 287 319.3 269.6 319.3 H186.2 C168 319.3 153.4 305 153.4 285.5 Z
+      M163.5 219.4 C163.5 203.6 175 190.5 190.8 190.5 H264.6 C280 190.5 291.7 203.3 291.7 218.3 V282.6 C291.7 297.6 280.5 309.2 266.5 309.2 H188.8 C174.5 309.2 163.5 297.4 163.5 284 Z
+      M164.4 194.2 V174 C164.8 167.6 166.6 164 169.8 164 C172 164 173.6 165 175.2 166.5 L189.6 181.4 C180.5 182.4 170.5 187.4 164.4 194.2 Z
+      M290.2 193.6 V173 C289.6 167 288 164 285 164 C282.8 164 281.2 165 279.6 166.7 L265.2 181.6 C274 182.4 283.5 186.5 290.2 193.6 Z"/>
+    <g id="pins">
+      <rect id="pin-left-1" x="126.9" y="219.1" width="21.9" height="12.2" rx="6"/>
+      <rect id="pin-left-2" x="126.9" y="245.1" width="21.9" height="12.2" rx="6"/>
+      <rect id="pin-left-3" x="126.9" y="271.3" width="21.9" height="12" rx="6"/>
+      <rect id="pin-right-1" x="306.4" y="219.1" width="21.3" height="12.2" rx="6"/>
+      <rect id="pin-right-2" x="306.4" y="245.1" width="21.3" height="12.2" rx="6"/>
+      <rect id="pin-right-3" x="306.4" y="271.3" width="21.3" height="12" rx="6"/>
+      <rect id="pin-bottom-1" x="194.3" y="325" width="12" height="20.2" rx="5.4"/>
+      <rect id="pin-bottom-2" x="221.4" y="325" width="12.3" height="20.2" rx="5.4"/>
+      <rect id="pin-bottom-3" x="248.6" y="325" width="12.2" height="20.2" rx="5.4"/>
+    </g>
+    <rect id="eye-left" x="196.4" y="237.3" width="12.5" height="24.3" rx="6.2"/>
+    <rect id="eye-right" x="246.7" y="237.3" width="12.7" height="24.3" rx="6.3"/>
+  </g>
+</svg>

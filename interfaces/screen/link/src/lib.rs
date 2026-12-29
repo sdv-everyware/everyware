@@ -18,6 +18,7 @@ use binder::binder_impl::IBinderInternal;
 use binder::{BinderFeatures, DeathRecipient, ExceptionCode, IBinder, Interface, Status, StatusCode, Strong, ThreadState};
 use com_everyware_screen::aidl::com::everyware::screen::ICommandSink::ICommandSink;
 use com_everyware_screen::aidl::com::everyware::screen::IScreenLink::{BnScreenLink, IScreenLink};
+use everyware_catalog::audience::Audience;
 use everyware_catalog::automations::Automations;
 use everyware_catalog::automations_service::{AutomationsCommand, AutomationsResult};
 use everyware_catalog::calendar::Agenda;
@@ -125,6 +126,8 @@ pub trait Screen: Send + Sync + 'static {
     fn automations(&self, _automations: Automations) {}
     /// The automations bundle's answer to a command of the screen.
     fn automations_result(&self, _result: AutomationsCommandResult) {}
+    /// The hall of a talk as lights of the house.
+    fn audience(&self, _audience: Audience) {}
     /// The device's settings, as their owner applied them.
     fn settings(&self, _settings: OnSettingsChangeRequest) {}
 }
@@ -336,6 +339,12 @@ impl IScreenLink for ScreenLink {
         let result = parse::<AutomationsResult>(result, "AutomationsResult")?;
         // the ids are unsigned in the catalog; AIDL has no unsigned types
         self.screen.automations_result(AutomationsCommandResult { command: command.to_string(), id: id as u32, result });
+        Ok(())
+    }
+
+    fn publishAudience(&self, audience: &[u8]) -> binder::Result<()> {
+        self.check_caller()?;
+        self.screen.audience(parse::<Audience>(audience, "Audience")?);
         Ok(())
     }
 

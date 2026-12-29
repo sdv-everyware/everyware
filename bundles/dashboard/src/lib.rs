@@ -1,6 +1,6 @@
 //! DashboardServiceBundle: the bridge between the house's topics and the screen. It
 //! subscribes to what the dashboard shows (`weather`, `news`, `news-thumbnails`,
-//! `wifi-networks`, `wifi-state`, `matter-devices`, `agenda`, `automations`,
+//! `wifi-networks`, `wifi-state`, `matter-devices`, `agenda`, `automations`, `audience`,
 //! catalog/everyware.vsidl) and pushes every update to the panel over binder (screen.rs, interfaces/screen IScreenLink); the
 //! panel itself is no SDV participant. The same shape as HAR's HarSdvServiceBundle pushing to harry-app: the
 //! screen serves, the bundle calls it. The other way, the screen's commands come into this
@@ -40,6 +40,7 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
+mod hall;
 mod screen;
 mod settings;
 use screen::{Screen, ScreenCommand};
@@ -56,12 +57,15 @@ const MATTER_CALL_TIMEOUT: Duration = Duration::from_secs(160);
 /// The deadline of a CalendarService call: the calendar bundle takes a change within 70 s and
 /// answers within 65 s from then on (Google's answers, then the read of the agenda).
 const CALENDAR_CALL_TIMEOUT: Duration = Duration::from_secs(150);
+/// The audience bundle's stream ended: looked for again after this.
+const AUDIENCE_AGAIN: Duration = Duration::from_secs(5);
 /// The deadline of an AutomationsService call: the automations bundle answers at once (a scene's
 /// commands go on after the answer).
 const AUTOMATIONS_CALL_TIMEOUT: Duration = Duration::from_secs(10);
 
 type Agenda = everyware_catalog::calendar::Agenda;
 type Automations = everyware_catalog::automations::Automations;
+type Audience = everyware_catalog::audience::Audience;
 type News = everyware_catalog::news::NewsFeed;
 type Thumbnail = everyware_catalog::news::NewsThumbnail;
 type Thumbnails = everyware_catalog::news::NewsThumbnails;
@@ -90,6 +94,7 @@ struct Last {
     matter_devices: Option<MatterDevices>,
     agenda: Option<Agenda>,
     automations: Option<Automations>,
+    audience: Option<Audience>,
     /// The settings groups the screen shows, by name (settings.rs).
     settings: std::collections::BTreeMap<String, user_preferences_api::change_notifier::OnSettingsChangeRequest>,
 }
@@ -209,6 +214,8 @@ async fn sdv_main(context: ContextRef, comms: Arc<dyn Communicate>) -> SdvResult
     // The house's scenes and rules the same way.
     tokio::spawn(automations_link(comms.clone(), screen.clone(), last.clone()));
     tokio::spawn(find_automations(comms.clone(), services.clone()));
+    // The hall of a talk as well: most houses have none.
+    tokio::spawn(audience_link(comms.clone(), screen.clone(), last.clone()));
     // The publishers may start later than this bundle: every subscription waits on its own.
     // Every topic is state (the weather now, the feed now, the networks now): a subscription
     // gets the publication's last message at once (read_on_subscribe), so what a bundle
@@ -381,6 +388,26 @@ async fn automations_link(comms: Arc<dyn Communicate>, screen: Arc<Screen>, last
         }
     }
     warn!("the automations stream ended");
+}
+
+/// The hall of a talk to the screen (hall.rs). A bundle that went leaves no count behind.
+async fn audience_link(comms: Arc<dyn Communicate>, screen: Arc<Screen>, last: Arc<Mutex<Last>>) {
+    let Ok(latest) = SubscribeOptions::builder().read_on_subscribe(true).build() else { return };
+    let descriptor = SubscriberDescriptors::<Audience>::AUDIENCE;
+    let subscribe = || async {
+        clientlib::create_observer(comms.as_ref(), descriptor, &latest).await.map_err(|e| error!("Failed to create observer Audience#audience: {e:?}")).ok()
+    };
+    let show = |audience: Audience| {
+        screen.publish_audience(&audience);
+        last.lock().expect("last values").audience = Some(audience);
+    };
+    loop {
+        match clientlib::create_registration_event_stream(comms.as_ref(), descriptor).await {
+            Ok(events) => hall::follow(events.map(|event| event == Availability::Available), subscribe, show).await,
+            Err(e) => error!("unable to generate a registration event: {e:?}"),
+        }
+        sleep(AUDIENCE_AGAIN).await;
+    }
 }
 
 /// Every message of the networks topic goes to the screen; the last one is kept.
@@ -577,7 +604,7 @@ async fn handle_screen(screen: Arc<Screen>, last: Arc<Mutex<Last>>, mut deaths: 
 
 /// The last values to a panel that starts from nothing.
 fn resend(screen: &Screen, last: &Mutex<Last>) {
-    let (weather, news, thumbnails, networks, state, matter, agenda, automations, settings) = {
+    let (weather, news, thumbnails, networks, state, matter, agenda, automations, audience, settings) = {
         let last = last.lock().expect("last values");
         (
             last.weather.clone(),
@@ -588,6 +615,7 @@ fn resend(screen: &Screen, last: &Mutex<Last>) {
             last.matter_devices.clone(),
             last.agenda.clone(),
             last.automations.clone(),
+            last.audience.clone(),
             last.settings.values().cloned().collect::<Vec<_>>(),
         )
     };
@@ -614,6 +642,9 @@ fn resend(screen: &Screen, last: &Mutex<Last>) {
     }
     if let Some(automations) = automations {
         screen.publish_automations(&automations);
+    }
+    if let Some(audience) = audience {
+        screen.publish_audience(&audience);
     }
     for group in &settings {
         screen.publish_settings(group);

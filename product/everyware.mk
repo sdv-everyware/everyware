@@ -8,6 +8,7 @@ PRODUCT_PACKAGES += \
     com.everyware.news \
     com.everyware.calendar \
     com.everyware.automations \
+    com.everyware.audience \
     com.everyware.dashboard \
     com.everyware.wifi \
     com.everyware.matter \
