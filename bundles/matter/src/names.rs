@@ -20,6 +20,10 @@
 //! names.txt, one device a line: <node id, hex> <endpoint> <name>
 //! 10 2 Hallway lamp
 //! ```
+//!
+//! The rooms the house puts its devices in are kept the same way, in `rooms.txt`
+//! (MatterService.SetRoom, MatterEndpoint.room): a room is a label of a device of the house too,
+//! with the same rules as a name.
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -30,6 +34,8 @@ use std::path::{Path, PathBuf};
 /// length of a Matter NodeLabel.
 pub const MAX_NAME_BYTES: usize = 32;
 const FILE: &str = "names.txt";
+/// The file of the devices' rooms, beside the names.
+pub const ROOMS_FILE: &str = "rooms.txt";
 
 /// A name as it is kept: without control characters, runs of spaces as one, no space at its
 /// ends, at most MAX_NAME_BYTES (cut between two characters). Empty: no name.
@@ -75,7 +81,13 @@ pub struct Names {
 impl Names {
     /// The names kept in `dir`; none when there is no file yet.
     pub fn load(dir: &Path) -> Names {
-        let path = dir.join(FILE);
+        Names::load_file(dir, FILE)
+    }
+
+    /// The labels kept in the file `file` of `dir` (ROOMS_FILE: the devices' rooms); none when
+    /// there is no file yet.
+    pub fn load_file(dir: &Path, file: &str) -> Names {
+        let path = dir.join(file);
         let names = std::fs::read_to_string(&path).map(|text| parse(&text)).unwrap_or_default();
         Names { path, names }
     }
@@ -173,6 +185,21 @@ mod tests {
         let mut names = Names::load(Path::new("/nonexistent/everyware-matter-names"));
         assert!(names.set(0x10, 2, "Hallway lamp").is_err());
         assert_eq!(names.get(0x10, 2), "");
+    }
+
+    #[test]
+    fn rooms_are_kept_in_their_own_file_beside_the_names() {
+        let dir = dir("rooms");
+        let mut names = Names::load(&dir);
+        let mut rooms = Names::load_file(&dir, ROOMS_FILE);
+        names.set(0x10, 2, "Hallway lamp").unwrap();
+        assert!(rooms.set(0x10, 2, " Living  room ").unwrap());
+        assert_eq!(std::fs::read_to_string(dir.join(ROOMS_FILE)).unwrap(), "10 2 Living room\n");
+        assert_eq!(std::fs::read_to_string(dir.join(FILE)).unwrap(), "10 2 Hallway lamp\n");
+        let again = Names::load_file(&dir, ROOMS_FILE);
+        assert_eq!((again.get(0x10, 2), again.len()), ("Living room", 1));
+        assert_eq!(Names::load(&dir).get(0x10, 2), "Hallway lamp");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -12,7 +12,7 @@ pub mod model;
 pub mod net;
 mod node;
 
-pub use model::{Command, EndpointState, Fan, Humidity, Level, NodeState, OnOff, Reply, Snapshot, Thermostat};
+pub use model::{Command, Cover, CoverAction, EndpointState, Fan, Humidity, Level, NodeState, OnOff, Power, Reply, Snapshot, Temperature, Thermostat};
 
 use fabric::{Ca, PairedNode};
 use log::{error, info, warn};
@@ -400,7 +400,8 @@ async fn run_command<C: Crypto>(
         | Command::MoveToLevel { node_id, .. }
         | Command::SetSetpoint { node_id, .. }
         | Command::SetSystemMode { node_id, .. }
-        | Command::SetFanMode { node_id, .. } => {
+        | Command::SetFanMode { node_id, .. }
+        | Command::MoveCover { node_id, .. } => {
             if !known(*node_id) {
                 return Err(format!("no node {node_id:#x}"));
             }

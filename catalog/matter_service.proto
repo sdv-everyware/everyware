@@ -58,6 +58,15 @@ message MatterSetFanMode {
     string mode = 3 [(.sdv.vsidl.v1.variable_type_max_size) = 16];
 }
 
+// Move a window covering: "Open", "Close", "Stop", or "Lift" to lift_closed_percent (0 open, 100
+// closed).
+message MatterMoveCover {
+    uint64 node_id = 1;
+    uint32 endpoint = 2;
+    string action = 3 [(.sdv.vsidl.v1.variable_type_max_size) = 8];
+    uint32 lift_closed_percent = 4;
+}
+
 // Give a device of the house a name: an endpoint of a node, as the house sees one device per
 // endpoint. The bundle keeps the name and publishes it with the device (MatterEndpoint.name);
 // the device itself is not told. At most 32 bytes of UTF-8, cut there; an empty name takes the
@@ -66,6 +75,13 @@ message MatterRename {
     uint64 node_id = 1;
     uint32 endpoint = 2;
     string name = 3 [(.sdv.vsidl.v1.variable_type_max_size) = 32];
+}
+
+message MatterSetRoom {
+    uint64 node_id = 1;
+    uint32 endpoint = 2;
+    // Empty: the device is in no room.
+    string room = 3 [(.sdv.vsidl.v1.variable_type_max_size) = 32];
 }
 
 // One command, as the screen sends it through the dashboard bundle (which calls the matching rpc).
@@ -78,6 +94,8 @@ message MatterCommand {
         MatterSetSystemMode set_system_mode = 5;
         MatterSetFanMode set_fan_mode = 6;
         MatterRename rename = 7;
+        MatterSetRoom set_room = 8;
+        MatterMoveCover move_cover = 9;
     }
 }
 
@@ -89,7 +107,10 @@ service MatterService {
     rpc SetSetpoint(MatterSetSetpoint) returns (MatterResult);
     rpc SetSystemMode(MatterSetSystemMode) returns (MatterResult);
     rpc SetFanMode(MatterSetFanMode) returns (MatterResult);
+    rpc MoveCover(MatterMoveCover) returns (MatterResult);
     // Names a device; answered when the name is kept ("no such device" for an endpoint the
     // bundle has not read).
     rpc Rename(MatterRename) returns (MatterResult);
+    // Puts a device in a room of the house; answered as Rename.
+    rpc SetRoom(MatterSetRoom) returns (MatterResult);
 }

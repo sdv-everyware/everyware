@@ -36,6 +36,11 @@ pub struct EndpointState {
     pub on_off: Option<OnOff>,
     pub level: Option<Level>,
     pub fan: Option<Fan>,
+    pub cover: Option<Cover>,
+    /// Boolean State's StateValue: a contact sensor's contact (closed), a leak detector's leak.
+    pub boolean_state: Option<bool>,
+    pub temperature: Option<Temperature>,
+    pub power: Option<Power>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -89,6 +94,37 @@ pub struct Fan {
     pub wind_setting: String,
 }
 
+/// Window Covering (lift): how far it is closed.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Cover {
+    /// 0 (open) to 100 (closed); None when the device has no position.
+    pub lift_closed_percent: Option<f32>,
+    /// The lift motor runs now (OperationalStatus).
+    pub moving: bool,
+}
+
+/// Temperature Measurement.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Temperature {
+    pub celsius: Option<f32>,
+}
+
+/// Electrical Power Measurement's active power.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Power {
+    pub watts: Option<f32>,
+}
+
+/// What a window covering is asked to do.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CoverAction {
+    Open,
+    Close,
+    Stop,
+    /// To this much closed, 0..100.
+    Lift(u8),
+}
+
 /// What the controller can be asked to do.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
@@ -99,6 +135,7 @@ pub enum Command {
     SetSetpoint { node_id: u64, endpoint: u16, heating: bool, celsius: f32 },
     SetSystemMode { node_id: u64, endpoint: u16, mode: String },
     SetFanMode { node_id: u64, endpoint: u16, mode: String },
+    MoveCover { node_id: u64, endpoint: u16, action: CoverAction },
 }
 
 /// The answer to a command: the node id (Pair: the new one), or why not.
