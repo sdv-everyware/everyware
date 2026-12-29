@@ -37,6 +37,10 @@ subscriber {
   message: "com.everyware.Automations"
   topic: "automations"
 }
+subscriber {
+  message: "com.everyware.Audience"
+  topic: "audience"
+}
 client {
   service: "com.everyware.WifiService"
   channel: "wifi"

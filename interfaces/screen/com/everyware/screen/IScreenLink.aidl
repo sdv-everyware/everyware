@@ -94,4 +94,11 @@ interface IScreenLink {
      * to create), and a com.everyware.AutomationsResult (catalog/automations_service.proto).
      */
     void publishAutomationsResult(@utf8InCpp String command, int id, in byte[] result);
+
+    /**
+     * The hall of a talk as lights of the house: a com.everyware.Audience (catalog/audience.proto).
+     * On every change and again after the panel (re)started; never in a house that has no audience
+     * bundle.
+     */
+    void publishAudience(in byte[] audience);
 }

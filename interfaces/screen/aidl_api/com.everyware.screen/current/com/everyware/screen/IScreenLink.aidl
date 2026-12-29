@@ -33,4 +33,5 @@ interface IScreenLink {
   void publishCalendarResult(@utf8InCpp String command, @utf8InCpp String eventId, in byte[] result);
   void publishAutomations(in byte[] automations);
   void publishAutomationsResult(@utf8InCpp String command, int id, in byte[] result);
+  void publishAudience(in byte[] audience);
 }

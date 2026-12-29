@@ -71,6 +71,13 @@ service_bundle {
         capacity: 2
     }
 
+    publisher {
+        message: "AutomationStarted"
+        topic: "automations-started"
+        # more than the state topics: each message counts, and one minute may start several rules
+        capacity: 8
+    }
+
     subscriber {
         message: "MatterDevices"
         topic: "matter-devices"
@@ -84,6 +91,25 @@ service_bundle {
     server {
         service: "AutomationsService"
         channel: "automations"
+    }
+}
+
+# The hall of a talk as lights of the house: reads from its server which phones are online and
+# publishes them (audience.proto), and tells the server night or day when the scene Good night or
+# Good morning begins, which the automations say. Without the server's address in its directory it
+# does nothing.
+service_bundle {
+    name: "AudienceServiceBundle"
+
+    publisher {
+        message: "Audience"
+        topic: "audience"
+        capacity: 2
+    }
+
+    subscriber {
+        message: "AutomationStarted"
+        topic: "automations-started"
     }
 }
 
@@ -169,6 +195,11 @@ service_bundle {
     subscriber {
         message: "Automations"
         topic: "automations"
+    }
+
+    subscriber {
+        message: "Audience"
+        topic: "audience"
     }
 
     client {

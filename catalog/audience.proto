@@ -1,0 +1,34 @@
+// The hall of a talk as lights of the house, as the audience bundle reads it from its server
+// (bundles/audience): every phone that joined is a light with the number of its seat. One message
+// for all of it: a subscriber that comes late gets the last message of the topic
+// (read_on_subscribe).
+syntax = "proto3";
+
+package com.everyware;
+
+import "sdv/vsidl/v1/annotations.proto";
+
+message Audience {
+    option (.sdv.vsidl.v1.publication) = {
+        // on every change; the subscribers want the latest one
+        message_count: 2
+        model: MULTI_PUB
+    };
+    // The bundle has a server. Without one the house has no audience, and a screen does not
+    // mention it.
+    bool configured = 1;
+    // The server is heard. Else what follows is empty: an old count is no count.
+    bool connected = 2;
+    // Phones online; more than there are lights when the seats are taken.
+    uint32 online = 3;
+    // The seats with a phone, 1 to 200, ascending, each once.
+    repeated uint32 lights = 4 [(.sdv.vsidl.v1.repeated_field_max_count) = 200];
+    AudienceMode mode = 5;
+}
+
+// What the phones show.
+enum AudienceMode {
+    AUDIENCE_MODE_UNKNOWN = 0;
+    AUDIENCE_NIGHT = 1;
+    AUDIENCE_DAY = 2;
+}

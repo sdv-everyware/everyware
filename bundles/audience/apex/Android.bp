@@ -1,0 +1,80 @@
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// com.everyware.audience: AudienceServiceBundle, its manifest and its orchestration config.
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+apex {
+    name: "com.everyware.audience",
+    manifest: "apex_manifest.json",
+    file_contexts: "file_contexts",
+    key: "com.everyware.audience.key",
+    prebuilts: [
+        "com.everyware.audience.service_bundles_manifest",
+        "com.everyware.audience.linker_config",
+        "com.everyware.audience.orch",
+        "com.everyware.audience.permissions",
+    ],
+    updatable: false,
+    product_specific: true,
+    arch: {
+        arm64: {
+            native_shared_libs: ["libeveryware_audience_bundle"],
+        },
+        x86_64: {
+            native_shared_libs: ["libeveryware_audience_bundle"],
+        },
+        riscv64: {
+            enabled: false,
+        },
+    },
+}
+
+// Test key, generated for this project. A device that ships signs with its own.
+apex_key {
+    name: "com.everyware.audience.key",
+    public_key: "keys/com.everyware.audience.avbpubkey",
+    private_key: "keys/com.everyware.audience.pem",
+}
+
+prebuilt_etc {
+    name: "com.everyware.audience.service_bundles_manifest",
+    src: "sdv_service_bundles_manifest.textproto",
+    filename: "sdv_service_bundles_manifest.textproto",
+    installable: false,
+}
+
+linker_config {
+    name: "com.everyware.audience.linker_config",
+    src: "linker.config.json",
+    installable: false,
+}
+
+prebuilt_etc {
+    name: "com.everyware.audience.orch",
+    src: "AudienceServiceBundleOrchestration.textproto",
+    filename: "AudienceServiceBundleOrchestration.textproto",
+    sub_dir: "orch",
+    installable: false,
+}
+
+// The authz policy of the bundle, read by the agents at boot.
+prebuilt_etc {
+    name: "com.everyware.audience.permissions",
+    src: "permissions.textproto",
+    sub_dir: "permissions",
+    filename: "audience_permissions.textproto",
+    installable: false,
+}

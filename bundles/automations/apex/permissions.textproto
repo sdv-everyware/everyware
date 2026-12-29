@@ -14,13 +14,17 @@
 # limitations under the License.
 
 # What AutomationsServiceBundle may do on the SDV middleware: publish the house's scenes, rules
-# and log, serve the AutomationsService, read the Matter devices and call the MatterService for
+# and log and what begins, serve the AutomationsService, read the Matter devices and call the MatterService for
 # the actions (pairing, names and rooms the Matter bundle takes from the screen's bridge only).
 # The same topics and services as in catalog/everyware.vsidl.
 
 publisher {
   message: "com.everyware.Automations"
   topic: "automations"
+}
+publisher {
+  message: "com.everyware.AutomationStarted"
+  topic: "automations-started"
 }
 server {
   service: "com.everyware.AutomationsService"

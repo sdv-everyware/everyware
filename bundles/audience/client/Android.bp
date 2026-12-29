@@ -1,0 +1,64 @@
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// The audience bundle without SDV: the owner's configuration, the server's stream of events, what
+// of it is shown, and which scene means night or day. Its test runs on the host against a server
+// of its own on this machine.
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+rust_defaults {
+    name: "everyware_audience_client_defaults",
+    crate_name: "everyware_audience_client",
+    srcs: ["src/lib.rs"],
+    rustlibs: [
+        "liblog_rust",
+        "libserde_json",
+        "libprotobuf",
+        // what is shown and the start of a scene are the catalog's messages
+        "libeveryware_catalog",
+        // the server's stream and the mode (libs/https), the configuration (libs/bundle-store)
+        "libeveryware_https",
+        "libeveryware_bundle_store",
+        "libtokio",
+    ],
+}
+
+rust_library {
+    name: "libeveryware_audience_client",
+    defaults: ["everyware_audience_client_defaults"],
+    host_supported: true,
+    // the audience bundle is a /product APEX
+    product_available: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+    arch: {
+        riscv64: {
+            enabled: false,
+        },
+    },
+}
+
+rust_test_host {
+    name: "everyware_audience_client_test",
+    defaults: ["everyware_audience_client_defaults"],
+    // a scene of the real house whose device never answers
+    rustlibs: [
+        "libeveryware_automations_engine",
+        "libeveryware_house",
+    ],
+    test_suites: ["general-tests"],
+}

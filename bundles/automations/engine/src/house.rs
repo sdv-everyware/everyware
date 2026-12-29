@@ -20,7 +20,8 @@ use crate::plan::{plan, problem, Order};
 use crate::triggers::{Now, Triggers};
 use everyware_bundle_store::Store;
 use everyware_catalog::automations::{
-    AutomationAction, AutomationEvent, AutomationProblem, AutomationProblemKind, AutomationRule, AutomationSource, AutomationTarget, Automations,
+    AutomationAction, AutomationEvent, AutomationProblem, AutomationProblemKind, AutomationRule, AutomationSource, AutomationStarted, AutomationTarget,
+    Automations,
 };
 use everyware_catalog::automations_service::{AutomationsRunScene, AutomationsSetPresence};
 use everyware_catalog::matter::MatterDevices;
@@ -38,6 +39,23 @@ pub struct Run {
     pub orders: Vec<Order>,
     event: AutomationEvent,
     problems: Vec<AutomationProblem>,
+}
+
+impl Run {
+    /// What the house says of it when it begins, whatever becomes of its commands.
+    pub fn started(&self) -> AutomationStarted {
+        let mut s = AutomationStarted::new();
+        (s.source, s.id, s.room) = (self.event.source, self.event.id, self.event.room.clone());
+        s
+    }
+
+    /// The run begins: `say` tells the house, then `queue` hands it to the devices. In this order:
+    /// a device that hangs holds nobody else up, and a scene there is no room for among the devices
+    /// is one all the same. Gives the run back that `queue` did not take.
+    pub fn begin(self, say: impl FnOnce(&AutomationStarted), queue: impl FnOnce(Run) -> Result<(), Run>) -> Option<Run> {
+        say(&self.started());
+        queue(self).err()
+    }
 }
 
 pub struct House {
@@ -238,6 +256,40 @@ mod tests {
         assert_eq!((e.time, e.name.as_str(), e.done, e.problem_count), (NOW.unix, "Good morning", 2, 2));
         let kinds: Vec<_> = e.problems.iter().map(|p| p.kind.unwrap()).collect();
         assert_eq!(kinds, [AutomationProblemKind::AUTOMATION_MISSING, AutomationProblemKind::AUTOMATION_FAILED], "no blinds in this house, and one light refused");
+    }
+
+    #[test]
+    fn a_run_says_what_begins_before_anything_is_in_the_log() {
+        let mut h = open("started");
+        h.report(house([light(1, true), contact(4, true)]), NOW);
+        let said = |run: &Run| {
+            let s = run.started();
+            (s.source.unwrap(), s.id, s.room)
+        };
+        let whole = h.run_scene(&scene(1), NOW).unwrap();
+        assert_eq!(said(&whole), (AutomationSource::AUTOMATION_SCENE, 1, String::new()));
+        let mut asked = scene(1);
+        (asked.only, asked.room) = (vec![device(1)], "Office".into());
+        assert_eq!(said(&h.run_scene(&asked, NOW).unwrap()).2, "Office");
+        // a rule is no scene, whatever its number
+        h.set_enabled(6, true).unwrap();
+        let runs = h.report(house([contact(4, false), light(1, false)]), NOW);
+        assert_eq!(said(&runs[0]), (AutomationSource::AUTOMATION_RULE, 6, String::new()));
+        assert!(h.state().log.is_empty());
+    }
+
+    #[test]
+    fn a_scene_begins_for_the_house_also_when_the_devices_have_no_room_for_it() {
+        let mut h = open("begins");
+        h.report(house([light(1, true)]), NOW);
+        let said = std::cell::Cell::new(0);
+        let left_out = h.run_scene(&scene(4), NOW).unwrap().begin(|s| said.set(s.id), |run| {
+            assert_eq!(said.get(), 4, "said before its first command");
+            Err(run)
+        });
+        assert_eq!((said.get(), left_out.map(|run| run.orders.len())), (4, Some(1)));
+        assert!(h.run_scene(&scene(1), NOW).unwrap().begin(|s| said.set(s.id), |_| Ok(())).is_none());
+        assert_eq!(said.get(), 1);
     }
 
     #[test]
