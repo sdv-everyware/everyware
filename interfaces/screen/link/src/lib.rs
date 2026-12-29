@@ -18,6 +18,8 @@ use binder::binder_impl::IBinderInternal;
 use binder::{BinderFeatures, DeathRecipient, ExceptionCode, IBinder, Interface, Status, StatusCode, Strong, ThreadState};
 use com_everyware_screen::aidl::com::everyware::screen::ICommandSink::ICommandSink;
 use com_everyware_screen::aidl::com::everyware::screen::IScreenLink::{BnScreenLink, IScreenLink};
+use everyware_catalog::automations::Automations;
+use everyware_catalog::automations_service::{AutomationsCommand, AutomationsResult};
 use everyware_catalog::calendar::Agenda;
 use everyware_catalog::calendar_service::{CalendarCommand, CalendarResult};
 use everyware_catalog::matter::MatterDevices;
@@ -77,6 +79,18 @@ pub struct CalendarCommandResult {
     pub result: CalendarResult,
 }
 
+/// The automations bundle's answer to a command of the screen
+/// (IScreenLink.publishAutomationsResult).
+#[derive(Clone, Debug, PartialEq)]
+pub struct AutomationsCommandResult {
+    /// "run-scene", "presence", "enable", "create", "update", "delete".
+    pub command: String,
+    /// The scene or rule the command was about (0: the presence, a rule to create).
+    pub id: u32,
+    /// What the automations bundle answered.
+    pub result: AutomationsResult,
+}
+
 /// What a screen does with the house's data. Every handler has a default that drops the
 /// message, so an app writes only the ones its screen shows, and a message added to the link
 /// later breaks no app.
@@ -107,6 +121,10 @@ pub trait Screen: Send + Sync + 'static {
     fn matter_result(&self, _result: MatterCommandResult) {}
     /// The calendar bundle's answer to a command of the screen.
     fn calendar_result(&self, _result: CalendarCommandResult) {}
+    /// The house's scenes, rules, presence and activity log.
+    fn automations(&self, _automations: Automations) {}
+    /// The automations bundle's answer to a command of the screen.
+    fn automations_result(&self, _result: AutomationsCommandResult) {}
     /// The device's settings, as their owner applied them.
     fn settings(&self, _settings: OnSettingsChangeRequest) {}
 }
@@ -154,6 +172,12 @@ pub fn send_matter_command(command: MatterCommand) -> bool {
 /// false: it did not go out (logged).
 pub fn send_calendar_command(command: CalendarCommand) -> bool {
     send("calendar", &command, |sink, bytes| sink.onCalendarCommand(bytes))
+}
+
+/// Sends a command for the house's automations to the dashboard bundle; false: it did not go out
+/// (logged).
+pub fn send_automations_command(command: AutomationsCommand) -> bool {
+    send("automations", &command, |sink, bytes| sink.onAutomationsCommand(bytes))
 }
 
 /// Asks for a change of the device's settings; the values come back with `Screen::settings`
@@ -298,6 +322,20 @@ impl IScreenLink for ScreenLink {
         self.check_caller()?;
         let result = parse::<CalendarResult>(result, "CalendarResult")?;
         self.screen.calendar_result(CalendarCommandResult { command: command.to_string(), event_id: event_id.to_string(), result });
+        Ok(())
+    }
+
+    fn publishAutomations(&self, automations: &[u8]) -> binder::Result<()> {
+        self.check_caller()?;
+        self.screen.automations(parse::<Automations>(automations, "Automations")?);
+        Ok(())
+    }
+
+    fn publishAutomationsResult(&self, command: &str, id: i32, result: &[u8]) -> binder::Result<()> {
+        self.check_caller()?;
+        let result = parse::<AutomationsResult>(result, "AutomationsResult")?;
+        // the ids are unsigned in the catalog; AIDL has no unsigned types
+        self.screen.automations_result(AutomationsCommandResult { command: command.to_string(), id: id as u32, result });
         Ok(())
     }
 

@@ -58,6 +58,35 @@ service_bundle {
     }
 }
 
+# What the house does by itself: keeps the scenes, the rules, the presence and the log of what ran
+# (automations.proto), reads the devices for the rules' triggers and gives the actions as commands
+# of the MatterService. It offers the AutomationsService (automations_service.proto): run a scene,
+# set the presence, the rules.
+service_bundle {
+    name: "AutomationsServiceBundle"
+
+    publisher {
+        message: "Automations"
+        topic: "automations"
+        capacity: 2
+    }
+
+    subscriber {
+        message: "MatterDevices"
+        topic: "matter-devices"
+    }
+
+    client {
+        service: "MatterService"
+        channel: "matter"
+    }
+
+    server {
+        service: "AutomationsService"
+        channel: "automations"
+    }
+}
+
 # Fetches the top stories of Hacker News, a summary and a thumbnail of each article, and
 # publishes them for the house.
 service_bundle {
@@ -97,7 +126,7 @@ service_bundle {
 
 # The bridge to the screen: subscribes to what the dashboard shows and hands it to the harry
 # process over binder (the harry process is no SDV participant); what the screen asks for (a
-# Wi-Fi, Matter or calendar command) it calls on the bundle that owns it and hands the answer
+# Wi-Fi, Matter, calendar or automations command) it calls on the bundle that owns it and hands the answer
 # back.
 service_bundle {
     name: "DashboardServiceBundle"
@@ -137,6 +166,11 @@ service_bundle {
         topic: "agenda"
     }
 
+    subscriber {
+        message: "Automations"
+        topic: "automations"
+    }
+
     client {
         service: "WifiService"
         channel: "wifi"
@@ -150,6 +184,11 @@ service_bundle {
     client {
         service: "CalendarService"
         channel: "calendar"
+    }
+
+    client {
+        service: "AutomationsService"
+        channel: "automations"
     }
 
     # The device's settings for the screen, as Google's HMI sample takes them: it subscribes to a

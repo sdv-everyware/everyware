@@ -33,6 +33,10 @@ subscriber {
   message: "com.everyware.Agenda"
   topic: "agenda"
 }
+subscriber {
+  message: "com.everyware.Automations"
+  topic: "automations"
+}
 client {
   service: "com.everyware.WifiService"
   channel: "wifi"
@@ -44,6 +48,10 @@ client {
 client {
   service: "com.everyware.CalendarService"
   channel: "calendar"
+}
+client {
+  service: "com.everyware.AutomationsService"
+  channel: "automations"
 }
 client {
   service: "com.android.sdv.user_preferences.UserPreferencesManagementService"

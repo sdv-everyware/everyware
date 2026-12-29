@@ -164,6 +164,7 @@ watches it with a death recipient and keeps the last values for its return: `bun
 | `bundles/dashboard` | the bridge: subscribes to the topics the screen shows, pushes them over binder to the harry process (no SDV participant), takes the screen's commands in a binder sink and calls `WifiService` for each, the answer back to the screen | `bundles/dashboard/README.md` (why a bridge at all) |
 | `bundles/wifi` | owns a device: talks to wpa_supplicant's control interface, publishes state, serves the RPC `WifiService` | `bundles/wifi/README.md` (how the supplicant is reached, the security) |
 | `bundles/calendar` | publisher for an account: links a Google account by OAuth (a setup page on the local network while there is none, a QR code on the screen), keeps the refresh token in its directory, reads an API with it | `bundles/calendar/README.md` (the link, the relay page, the security) |
+| `bundles/automations` | decides: subscribes to a topic, keeps its own state in a file, calls another bundle's RPC; every decision in a crate without SDV (`engine/`) with a clock of its own in the tests | `bundles/automations/README.md` (the triggers, the security) |
 
 ### A bundle that owns a device (the Wi-Fi pattern)
 

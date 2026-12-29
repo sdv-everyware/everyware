@@ -23,4 +23,5 @@ interface ICommandSink {
   oneway void onMatterCommand(in byte[] command);
   oneway void onSettingsChange(in byte[] request);
   oneway void onCalendarCommand(in byte[] command);
+  oneway void onAutomationsCommand(in byte[] command);
 }

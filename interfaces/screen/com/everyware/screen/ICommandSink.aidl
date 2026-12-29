@@ -32,4 +32,11 @@ interface ICommandSink {
      * it keeps the numbers of the others.
      */
     oneway void onCalendarCommand(in byte[] command);
+
+    /**
+     * What the user wants of the house's automations: a com.everyware.AutomationsCommand
+     * (catalog/automations_service.proto), a scene to run, the presence, a rule switched on or
+     * off, created, changed or deleted.
+     */
+    oneway void onAutomationsCommand(in byte[] command);
 }

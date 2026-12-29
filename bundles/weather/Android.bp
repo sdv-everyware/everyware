@@ -24,6 +24,8 @@ rust_ffi_shared {
         "libsdv_status_rs",
         // the Open-Meteo client, HTTPS on SDV's TLS stack (bundles/weather/open-meteo)
         "libeveryware_open_meteo",
+        // the house's location (libs/house)
+        "libeveryware_house",
     ],
     proc_macros: ["libasync_trait"],
     apex_available: [

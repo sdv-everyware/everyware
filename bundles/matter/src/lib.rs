@@ -358,6 +358,17 @@ impl MatterServiceRpc {
     }
 }
 
+/// The house's own bookkeeping (a pairing, a device's name, its room) is the screen's to change:
+/// a bundle that commands devices has no business there, and the authz policy knows services, not
+/// their methods.
+fn only_the_screen(caller: &sdv::comms::id::ServiceFqin) -> SdvResult<()> {
+    if caller.get_sdv_package_name() == "com.everyware.dashboard" && caller.get_service_bundle_name() == "DashboardServiceBundle" {
+        return Ok(());
+    }
+    warn!("a pairing or a label from {caller}: not the dashboard bundle, refused");
+    Err(SdvStatus::new(SdvStatusCode::PermissionDenied))
+}
+
 fn endpoint(e: u32) -> SdvResult<u16> {
     u16::try_from(e).map_err(|_| SdvStatus::with_message(SdvStatusCode::InvalidArgument, "endpoint out of range"))
 }
@@ -365,7 +376,8 @@ fn endpoint(e: u32) -> SdvResult<u16> {
 #[async_trait::async_trait]
 #[allow(non_snake_case)]
 impl com_everyware_matter_service_rpc::Interface for MatterServiceRpc {
-    async fn Pair(&self, _caller_id: sdv::comms::id::ServiceFqin, request: &MatterPair) -> SdvResult<MatterResult> {
+    async fn Pair(&self, caller_id: sdv::comms::id::ServiceFqin, request: &MatterPair) -> SdvResult<MatterResult> {
+        only_the_screen(&caller_id)?;
         self.ask(Command::Pair { code: request.code.clone() }, PAIR_TIMEOUT).await
     }
 
@@ -403,12 +415,14 @@ impl com_everyware_matter_service_rpc::Interface for MatterServiceRpc {
     }
 
     /// The name is the bundle's to keep: no command to the device.
-    async fn Rename(&self, _caller_id: sdv::comms::id::ServiceFqin, r: &MatterRename) -> SdvResult<MatterResult> {
+    async fn Rename(&self, caller_id: sdv::comms::id::ServiceFqin, r: &MatterRename) -> SdvResult<MatterResult> {
+        only_the_screen(&caller_id)?;
         self.label(&self.names, "name", r.node_id, r.endpoint, &r.name)
     }
 
     /// The room is the bundle's to keep, as the name.
-    async fn SetRoom(&self, _caller_id: sdv::comms::id::ServiceFqin, r: &MatterSetRoom) -> SdvResult<MatterResult> {
+    async fn SetRoom(&self, caller_id: sdv::comms::id::ServiceFqin, r: &MatterSetRoom) -> SdvResult<MatterResult> {
+        only_the_screen(&caller_id)?;
         self.label(&self.rooms, "room", r.node_id, r.endpoint, &r.room)
     }
 }

@@ -80,4 +80,18 @@ interface IScreenLink {
      * after the change comes before it (publishAgenda). A new method goes last.
      */
     void publishCalendarResult(@utf8InCpp String command, @utf8InCpp String eventId, in byte[] result);
+
+    /**
+     * The house's scenes, rules, presence and activity log: a com.everyware.Automations
+     * (catalog/automations.proto). On every change and again after the panel (re)started.
+     */
+    void publishAutomations(in byte[] automations);
+
+    /**
+     * The automations bundle's answer to a command of the screen
+     * (ICommandSink.onAutomationsCommand): which command ("run-scene", "presence", "enable",
+     * "create", "update", "delete"), the scene or rule it was for (0 for the presence and a rule
+     * to create), and a com.everyware.AutomationsResult (catalog/automations_service.proto).
+     */
+    void publishAutomationsResult(@utf8InCpp String command, int id, in byte[] result);
 }

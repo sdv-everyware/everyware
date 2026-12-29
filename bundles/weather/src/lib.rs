@@ -17,7 +17,7 @@ use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
 /// The house's location.
-const LOCATION: open_meteo::Location = open_meteo::BERLIN;
+const LOCATION: everyware_house::Location = everyware_house::HOME;
 /// Open-Meteo updates its current values every 15 minutes.
 const POLL_INTERVAL: Duration = Duration::from_secs(600);
 /// The bundle starts before DHCP has a lease and before chrony has set the clock (the TLS
