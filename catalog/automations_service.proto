@@ -1,0 +1,74 @@
+// The automations bundle's service: what a screen asks of it (bundles/automations). What it keeps
+// and what ran is a topic (automations.proto), published again after every change.
+syntax = "proto3";
+
+package com.everyware;
+
+import "automations.proto";
+import "sdv/vsidl/v1/annotations.proto";
+
+message AutomationsResult {
+    bool ok = 1;
+    // Why not ("no such scene", "a level is 0 to 100").
+    string error = 2 [(.sdv.vsidl.v1.variable_type_max_size) = 96];
+    // CreateRule: the id the rule got.
+    uint32 id = 3;
+    // On the way to the screen: the AutomationsCommand.request it answers (the dashboard bundle
+    // sets it).
+    uint32 request = 4;
+}
+
+message AutomationsRunScene {
+    uint32 id = 1;
+    // The devices the scene may touch (a room's); empty: the whole house.
+    repeated AutomationDevice only = 2 [(.sdv.vsidl.v1.repeated_field_max_count) = 128];
+    // The room's name for the log; empty: none.
+    string room = 3 [(.sdv.vsidl.v1.variable_type_max_size) = 32];
+}
+
+message AutomationsSetPresence {
+    HousePresence presence = 1;
+}
+
+message AutomationsSetRuleEnabled {
+    uint32 id = 1;
+    bool enabled = 2;
+}
+
+// A new rule; its id is not read.
+message AutomationsCreateRule {
+    AutomationRule rule = 1;
+}
+
+// The rule of this id, all of it.
+message AutomationsUpdateRule {
+    AutomationRule rule = 1;
+}
+
+message AutomationsDeleteRule {
+    uint32 id = 1;
+}
+
+// One command, as the screen sends it through the dashboard bundle (which calls the matching rpc).
+message AutomationsCommand {
+    oneof command {
+        AutomationsRunScene run_scene = 1;
+        AutomationsSetPresence set_presence = 2;
+        AutomationsSetRuleEnabled set_rule_enabled = 3;
+        AutomationsCreateRule create_rule = 4;
+        AutomationsUpdateRule update_rule = 5;
+        AutomationsDeleteRule delete_rule = 6;
+    }
+    // The number the screen gave the command; its answer has it again.
+    uint32 request = 7;
+}
+
+service AutomationsService {
+    // Answered when the scene is on its way; what came of it is in the log.
+    rpc RunScene(AutomationsRunScene) returns (AutomationsResult);
+    rpc SetPresence(AutomationsSetPresence) returns (AutomationsResult);
+    rpc SetRuleEnabled(AutomationsSetRuleEnabled) returns (AutomationsResult);
+    rpc CreateRule(AutomationsCreateRule) returns (AutomationsResult);
+    rpc UpdateRule(AutomationsUpdateRule) returns (AutomationsResult);
+    rpc DeleteRule(AutomationsDeleteRule) returns (AutomationsResult);
+}

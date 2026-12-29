@@ -25,6 +25,7 @@ rust_ffi_shared {
         "libcom_everyware_wifi_service_rpc_rs",
         "libcom_everyware_matter_service_rpc_rs",
         "libcom_everyware_calendar_service_rpc_rs",
+        "libcom_everyware_automations_service_rpc_rs",
         // the device's settings (src/settings.rs)
         "libuser_preferences_api_stable",
         "libcom_android_sdv_user_preferences_user_preferences_management_service_rpc_rs",

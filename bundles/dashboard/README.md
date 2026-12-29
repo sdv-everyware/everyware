@@ -2,13 +2,15 @@
 
 `DashboardServiceBundle` (APEX `com.everyware.dashboard`) stands between the house's topics and
 the screen. It subscribes to what the dashboard shows (`weather`, `wifi-networks`,
-`wifi-state`, `news`, `news-thumbnails`, `matter-devices`, `agenda`) and pushes every message to
+`wifi-state`, `news`, `news-thumbnails`, `matter-devices`, `agenda`, `automations`) and pushes every message to
 the panel over binder: the panel serves `IScreenLink` (`interfaces/screen`, `src/screen.rs`) and
-takes a call only from this bundle. What goes the other way, the screen's Wi-Fi, Matter and
-calendar commands and its settings changes, comes into the sink the bundle hands the panel
+takes a call only from this bundle. What goes the other way, the screen's Wi-Fi, Matter,
+calendar and automations commands and its settings changes, comes into the sink the bundle hands the panel
 (`ICommandSink`); the bundle calls the Wi-Fi bundle's RPC `WifiService`, the Matter bundle's
-`MatterService` or the calendar bundle's `CalendarService` for each, and the answer goes back to
-the screen (`publishWifiResult`, `publishMatterResult`, `publishCalendarResult`; a calendar
+`MatterService`, the calendar bundle's `CalendarService` or the automations bundle's
+`AutomationsService` for each, and the answer goes back to
+the screen (`publishWifiResult`, `publishMatterResult`, `publishCalendarResult`,
+`publishAutomationsResult`; a calendar
 change also shows in the agenda the calendar bundle publishes before it answers). The other screens (hub, tv, pairs) serve the same
 interface through the shared link (`interfaces/screen/link`); one screen serves it at a time.
 
@@ -69,9 +71,10 @@ screen never waits for a connect that never started (decisions.md, 2026-11-06).
   before. What the bridge holds is as old as the publisher's last message: when one bundle
   starts again, its last value stays here until its next one.
 - `interfaces/screen`: the two AIDL interfaces, and `link/`, the screen's side as a crate.
-- `apex/permissions.textproto`: subscriber of the seven topics, client of
+- `apex/permissions.textproto`: subscriber of the eight topics, client of
   `com.everyware.WifiService` on the channel `wifi`, of `com.everyware.MatterService` on the
-  channel `matter` and of `com.everyware.CalendarService` on the channel `calendar`.
+  channel `matter`, of `com.everyware.CalendarService` on the channel `calendar` and of
+  `com.everyware.AutomationsService` on the channel `automations`.
 - A calendar change or the unlink of the account (`onCalendarCommand`, a `CalendarCommand`) is a
   call of `CalendarService` in a task of its own (`call_calendar`, deadline 150 s), its answer to
   the screen with `publishCalendarResult` (one that does not get through is answered `AGAIN`); the client is made once the calendar bundle's

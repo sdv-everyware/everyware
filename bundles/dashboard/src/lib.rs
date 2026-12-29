@@ -1,12 +1,13 @@
 //! DashboardServiceBundle: the bridge between the house's topics and the screen. It
 //! subscribes to what the dashboard shows (`weather`, `news`, `news-thumbnails`,
-//! `wifi-networks`, `wifi-state`, `matter-devices`, `agenda`, catalog/everyware.vsidl) and
-//! pushes every update to the panel over binder (screen.rs, interfaces/screen IScreenLink); the
+//! `wifi-networks`, `wifi-state`, `matter-devices`, `agenda`, `automations`,
+//! catalog/everyware.vsidl) and pushes every update to the panel over binder (screen.rs, interfaces/screen IScreenLink); the
 //! panel itself is no SDV participant. The same shape as HAR's HarSdvServiceBundle pushing to harry-app: the
 //! screen serves, the bundle calls it. The other way, the screen's commands come into this
 //! bundle's sink: a Wi-Fi command (it may carry the password typed on the screen) becomes a call
 //! of the Wi-Fi bundle's `WifiService`, a Matter command one of the Matter bundle's
-//! `MatterService`, a calendar change one of the calendar bundle's `CalendarService` (SDV RPC,
+//! `MatterService`, a calendar change one of the calendar bundle's `CalendarService`, a scene or a
+//! routine's change one of the automations bundle's `AutomationsService` (SDV RPC,
 //! catalog/*_service.proto), and the answer goes back to the screen (the calendar's after the
 //! agenda the calendar bundle publishes after the change).
 //!
@@ -23,9 +24,11 @@ use log::{debug, error, info, warn};
 use protobuf::Message;
 use sdv::mw::{clientlib, Availability, Communicate, SdvComms, SubscribeOptions};
 use sdv::status::SdvResult;
+use com_everyware_automations_service_rpc::Client as AutomationsClient;
 use com_everyware_calendar_service_rpc::Client as CalendarClient;
 use com_everyware_matter_service_rpc::Client as MatterClient;
 use com_everyware_wifi_service_rpc::Client as WifiClient;
+use everyware_catalog::automations_service::automations_command::Command as AutomationsCmd;
 use everyware_catalog::calendar_service::calendar_command::Command as CalendarCmd;
 use everyware_catalog::matter_service::matter_command::Command as MatterCmd;
 use everyware_catalog::wifi::wifi_command::Command;
@@ -53,8 +56,12 @@ const MATTER_CALL_TIMEOUT: Duration = Duration::from_secs(160);
 /// The deadline of a CalendarService call: the calendar bundle takes a change within 70 s and
 /// answers within 65 s from then on (Google's answers, then the read of the agenda).
 const CALENDAR_CALL_TIMEOUT: Duration = Duration::from_secs(150);
+/// The deadline of an AutomationsService call: the automations bundle answers at once (a scene's
+/// commands go on after the answer).
+const AUTOMATIONS_CALL_TIMEOUT: Duration = Duration::from_secs(10);
 
 type Agenda = everyware_catalog::calendar::Agenda;
+type Automations = everyware_catalog::automations::Automations;
 type News = everyware_catalog::news::NewsFeed;
 type Thumbnail = everyware_catalog::news::NewsThumbnail;
 type Thumbnails = everyware_catalog::news::NewsThumbnails;
@@ -68,6 +75,8 @@ type MatterCommand = everyware_catalog::matter_service::MatterCommand;
 type MatterResult = everyware_catalog::matter_service::MatterResult;
 type CalendarCommand = everyware_catalog::calendar_service::CalendarCommand;
 type CalendarResult = everyware_catalog::calendar_service::CalendarResult;
+type AutomationsCommand = everyware_catalog::automations_service::AutomationsCommand;
+type AutomationsResult = everyware_catalog::automations_service::AutomationsResult;
 
 /// The last value of every topic, sent again when the panel comes back.
 #[derive(Default)]
@@ -80,6 +89,7 @@ struct Last {
     wifi_state: Option<WifiState>,
     matter_devices: Option<MatterDevices>,
     agenda: Option<Agenda>,
+    automations: Option<Automations>,
     /// The settings groups the screen shows, by name (settings.rs).
     settings: std::collections::BTreeMap<String, user_preferences_api::change_notifier::OnSettingsChangeRequest>,
 }
@@ -91,6 +101,7 @@ struct Services {
     wifi: OnceLock<Arc<WifiClient>>,
     matter: OnceLock<Arc<MatterClient>>,
     calendar: OnceLock<Arc<CalendarClient>>,
+    automations: OnceLock<Arc<AutomationsClient>>,
 }
 
 sdv::lifecycle::register_service_bundle!(DashboardServiceBundle);
@@ -195,6 +206,9 @@ async fn sdv_main(context: ContextRef, comms: Arc<dyn Communicate>) -> SdvResult
     // the other, and a product may carry the calendar without the news or the other way round.
     tokio::spawn(agenda_link(comms.clone(), screen.clone(), last.clone()));
     tokio::spawn(find_calendar(comms.clone(), services.clone()));
+    // The house's scenes and rules the same way.
+    tokio::spawn(automations_link(comms.clone(), screen.clone(), last.clone()));
+    tokio::spawn(find_automations(comms.clone(), services.clone()));
     // The publishers may start later than this bundle: every subscription waits on its own.
     // Every topic is state (the weather now, the feed now, the networks now): a subscription
     // gets the publication's last message at once (read_on_subscribe), so what a bundle
@@ -341,6 +355,34 @@ async fn handle_agenda_observer(mut observer: Observer<Agenda>, screen: Arc<Scre
     warn!("the agenda stream ended");
 }
 
+/// The house's scenes, rules and log to the screen, once their publication is there; the last
+/// ones are kept.
+async fn automations_link(comms: Arc<dyn Communicate>, screen: Arc<Screen>, last: Arc<Mutex<Last>>) {
+    let Ok(latest) = SubscribeOptions::builder().read_on_subscribe(true).build() else { return };
+    let descriptor = SubscriberDescriptors::<Automations>::AUTOMATIONS;
+    if wait_for_publisher_to_be_available(comms.as_ref(), descriptor).await.is_err() {
+        return;
+    }
+    let mut observer = match clientlib::create_observer(comms.as_ref(), descriptor, &latest).await {
+        Ok(observer) => observer,
+        Err(e) => return error!("Failed to create observer Automations#automations: {e:?}"),
+    };
+    info!("subscribed to Automations#automations");
+    while let Some(message) = observer.next().await {
+        match message {
+            Ok(messages) => {
+                for automations in messages {
+                    debug!("{} scenes, {} rules, {} log entries", automations.scenes.len(), automations.rules.len(), automations.log.len());
+                    screen.publish_automations(&automations);
+                    last.lock().expect("last values").automations = Some(automations);
+                }
+            }
+            Err(e) => error!("Error receiving message on Automations#automations: {e:?}"),
+        }
+    }
+    warn!("the automations stream ended");
+}
+
 /// Every message of the networks topic goes to the screen; the last one is kept.
 async fn handle_wifi_networks_observer(mut observer: Observer<WifiNetworks>, screen: Arc<Screen>, last: Arc<Mutex<Last>>) {
     info!("subscribed to WifiNetworks#wifi-networks");
@@ -462,6 +504,29 @@ async fn find_calendar(comms: Arc<dyn Communicate>, services: Arc<Services>) {
     }
 }
 
+/// The automations bundle's AutomationsService for the screen's commands, once it is there.
+async fn find_automations(comms: Arc<dyn Communicate>, services: Arc<Services>) {
+    let descriptor = ClientDescriptors::<AutomationsClient>::AUTOMATIONS;
+    let Ok(mut events) = clientlib::create_server_registration_event_stream(comms.as_ref(), descriptor).await else {
+        error!("Failed to create the registration event stream of AutomationsService#automations");
+        return;
+    };
+    while let Some(event) = events.next().await {
+        if event == Availability::Available {
+            break;
+        }
+        debug!("waiting for AutomationsService#automations");
+    }
+    let Ok(options) = sdv::mw::ClientOptions::builder().timeout(AUTOMATIONS_CALL_TIMEOUT).build() else { return };
+    match clientlib::create_rpc_client(comms.as_ref(), descriptor, options).await {
+        Ok(client) => {
+            info!("calling AutomationsService#automations");
+            let _ = services.automations.set(Arc::new(client));
+        }
+        Err(e) => error!("Failed to create the client of AutomationsService#automations: {e:?}"),
+    }
+}
+
 /// The Wi-Fi bundle's WifiService for the screen's commands, once it is there.
 async fn find_wifi(comms: Arc<dyn Communicate>, services: Arc<Services>) {
     if let Some(wifi) = create_wifi_client(comms.as_ref()).await {
@@ -512,7 +577,7 @@ async fn handle_screen(screen: Arc<Screen>, last: Arc<Mutex<Last>>, mut deaths: 
 
 /// The last values to a panel that starts from nothing.
 fn resend(screen: &Screen, last: &Mutex<Last>) {
-    let (weather, news, thumbnails, networks, state, matter, agenda, settings) = {
+    let (weather, news, thumbnails, networks, state, matter, agenda, automations, settings) = {
         let last = last.lock().expect("last values");
         (
             last.weather.clone(),
@@ -522,6 +587,7 @@ fn resend(screen: &Screen, last: &Mutex<Last>) {
             last.wifi_state.clone(),
             last.matter_devices.clone(),
             last.agenda.clone(),
+            last.automations.clone(),
             last.settings.values().cloned().collect::<Vec<_>>(),
         )
     };
@@ -545,6 +611,9 @@ fn resend(screen: &Screen, last: &Mutex<Last>) {
     }
     if let Some(agenda) = agenda {
         screen.publish_agenda(&agenda);
+    }
+    if let Some(automations) = automations {
+        screen.publish_automations(&automations);
     }
     for group in &settings {
         screen.publish_settings(group);
@@ -587,6 +656,13 @@ async fn handle_commands(
                     continue;
                 };
                 tokio::spawn(call_calendar(screen.clone(), services.calendar.get().cloned(), command));
+            }
+            ScreenCommand::Automations(bytes) => {
+                let Ok(command) = AutomationsCommand::parse_from_bytes(&bytes) else {
+                    warn!("an automations command that does not parse");
+                    continue;
+                };
+                tokio::spawn(call_automations(screen.clone(), services.automations.get().cloned(), command));
             }
         }
     }
@@ -678,6 +754,53 @@ async fn call_calendar(screen: Arc<Screen>, calendar: Option<Arc<CalendarClient>
         }
     };
     screen.publish_calendar_result(name, &event_id, &result);
+}
+
+/// One command for the automations, then its answer to the screen (a call that did not get
+/// through too).
+async fn call_automations(screen: Arc<Screen>, automations: Option<Arc<AutomationsClient>>, command: AutomationsCommand) {
+    let (name, id) = match &command.command {
+        Some(AutomationsCmd::RunScene(r)) => ("run-scene", r.id),
+        Some(AutomationsCmd::SetPresence(_)) => ("presence", 0),
+        Some(AutomationsCmd::SetRuleEnabled(r)) => ("enable", r.id),
+        Some(AutomationsCmd::CreateRule(_)) => ("create", 0),
+        Some(AutomationsCmd::UpdateRule(r)) => ("update", r.rule.id),
+        Some(AutomationsCmd::DeleteRule(r)) => ("delete", r.id),
+        Some(_) | None => return,
+    };
+    let request = command.request;
+    let fail = |error: &str| {
+        let mut result = AutomationsResult::new();
+        result.request = request;
+        result.error = error.to_string();
+        result
+    };
+    let Some(automations) = automations else {
+        warn!("automations {name} {id}: the automations service is not there yet");
+        screen.publish_automations_result(name, id, &fail("the automations service is not there yet"));
+        return;
+    };
+    let answer = match command.command {
+        Some(AutomationsCmd::RunScene(r)) => automations.RunScene(&r).await,
+        Some(AutomationsCmd::SetPresence(r)) => automations.SetPresence(&r).await,
+        Some(AutomationsCmd::SetRuleEnabled(r)) => automations.SetRuleEnabled(&r).await,
+        Some(AutomationsCmd::CreateRule(r)) => automations.CreateRule(&r).await,
+        Some(AutomationsCmd::UpdateRule(r)) => automations.UpdateRule(&r).await,
+        Some(AutomationsCmd::DeleteRule(r)) => automations.DeleteRule(&r).await,
+        Some(_) | None => return,
+    };
+    let result = match answer {
+        Ok(mut result) => {
+            info!("automations {name} {id}: ok {} {:?}", result.ok, result.error);
+            result.request = request;
+            result
+        }
+        Err(e) => {
+            warn!("automations {name} {id}: the call failed: {e:?}");
+            fail("the automations service did not answer")
+        }
+    };
+    screen.publish_automations_result(name, id, &result);
 }
 
 /// One Matter command, then its answer to the screen (a call that did not get through too).

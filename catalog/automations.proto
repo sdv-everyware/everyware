@@ -1,0 +1,187 @@
+// What the house does by itself, as the automations bundle keeps it (bundles/automations): the
+// scenes, the rules, whether somebody is at home, and what ran lately. One message for all of it: a
+// subscriber that comes late gets the last message of a topic (read_on_subscribe). The words on a
+// screen are the screen's: the message has the facts.
+syntax = "proto3";
+
+package com.everyware;
+
+import "sdv/vsidl/v1/annotations.proto";
+
+message Automations {
+    option (.sdv.vsidl.v1.publication) = {
+        // on every change; the subscribers want the latest one
+        message_count: 2
+        model: MULTI_PUB
+    };
+    HousePresence presence = 1;
+    repeated AutomationScene scenes = 2 [(.sdv.vsidl.v1.repeated_field_max_count) = 12];
+    repeated AutomationRule rules = 3 [(.sdv.vsidl.v1.repeated_field_max_count) = 24];
+    // The newest first.
+    repeated AutomationEvent log = 4 [(.sdv.vsidl.v1.repeated_field_max_count) = 30];
+}
+
+// Who is at home, as the house was told (AutomationsService.SetPresence).
+enum HousePresence {
+    HOUSE_PRESENCE_UNKNOWN = 0;
+    HOUSE_AT_HOME = 1;
+    HOUSE_AWAY = 2;
+    HOUSE_ASLEEP = 3;
+}
+
+// A device of the house: an endpoint of a node, as in MatterDevices.
+message AutomationDevice {
+    uint64 node_id = 1;
+    uint32 endpoint = 2;
+}
+
+enum AutomationKind {
+    AUTOMATION_KIND_UNKNOWN = 0;
+    AUTOMATION_LIGHT = 1;
+    AUTOMATION_PLUG = 2;
+    AUTOMATION_THERMOSTAT = 3;
+    AUTOMATION_FAN = 4;
+    AUTOMATION_COVER = 5;
+}
+
+// What an action is for: one device, or every device of a kind, in the whole house or in a room.
+message AutomationTarget {
+    // Set: this device, and the kind and the room below do not count.
+    AutomationDevice device = 1;
+    AutomationKind kind = 2;
+    // The house's name of the room (MatterEndpoint.room); empty: every room.
+    string room = 3 [(.sdv.vsidl.v1.variable_type_max_size) = 32];
+}
+
+// A command for the target's devices. Which one goes with which kind: on with a light or a plug,
+// level with a light (one that cannot be dimmed is switched), heating with a thermostat, fan_mode
+// with a fan, closed with a covering.
+message AutomationAction {
+    AutomationTarget target = 1;
+    oneof what {
+        bool on = 2;
+        // 0 to 100; 0 switches the light off.
+        uint32 level_percent = 3;
+        // The heating setpoint; the device's own limits hold.
+        float heating_c = 4;
+        // "Off", "Low", "Medium", "High", "Auto".
+        string fan_mode = 5 [(.sdv.vsidl.v1.variable_type_max_size) = 16];
+        // 0 open, 100 closed.
+        uint32 closed_percent = 6;
+    }
+}
+
+// Actions a tap runs.
+message AutomationScene {
+    uint32 id = 1;
+    string name = 2 [(.sdv.vsidl.v1.variable_type_max_size) = 32];
+    // A few words on what it is for.
+    string note = 3 [(.sdv.vsidl.v1.variable_type_max_size) = 48];
+    repeated AutomationAction actions = 4 [(.sdv.vsidl.v1.repeated_field_max_count) = 8];
+    // It is meant for one room: a screen runs it with that room's devices
+    // (AutomationsRunScene.only).
+    bool for_room = 5;
+}
+
+enum AutomationQuantity {
+    AUTOMATION_QUANTITY_UNKNOWN = 0;
+    // Relative humidity, percent.
+    AUTOMATION_HUMIDITY = 1;
+    // Air temperature, °C.
+    AUTOMATION_TEMPERATURE = 2;
+}
+
+// A sensor's value goes over a limit, or under it. It counts when the value crosses, not while it
+// is beyond.
+message AutomationThreshold {
+    // Unset: any device that measures it.
+    AutomationDevice device = 1;
+    AutomationQuantity quantity = 2;
+    // Over the limit, else under it.
+    bool above = 3;
+    float limit = 4;
+}
+
+// The sun goes down at the house.
+message AutomationSunset {
+}
+
+// A door or a window opens (a contact sensor).
+message AutomationOpened {
+    // Unset: any contact sensor.
+    AutomationDevice device = 1;
+}
+
+message AutomationTrigger {
+    oneof when {
+        // A time of the day, minutes after midnight in the house's time zone: 0 to 1439.
+        uint32 at_minute = 1;
+        AutomationSunset sunset = 2;
+        AutomationThreshold threshold = 3;
+        AutomationOpened opened = 4;
+        // The presence becomes this one.
+        HousePresence presence = 5;
+    }
+}
+
+// Actions the house runs by itself.
+message AutomationRule {
+    // The bundle gives it; 0 in a rule to create.
+    uint32 id = 1;
+    // Empty: a screen names it by its trigger.
+    string name = 2 [(.sdv.vsidl.v1.variable_type_max_size) = 32];
+    bool enabled = 3;
+    AutomationTrigger trigger = 4;
+    // Only between sunset and sunrise.
+    bool only_dark = 5;
+    repeated AutomationAction actions = 6 [(.sdv.vsidl.v1.repeated_field_max_count) = 8];
+}
+
+enum AutomationProblemKind {
+    AUTOMATION_PROBLEM_UNKNOWN = 0;
+    // The house does not have the device, or no device of the kind.
+    AUTOMATION_MISSING = 1;
+    // The device does not answer now.
+    AUTOMATION_OFFLINE = 2;
+    // The device cannot do it (a level for a plug).
+    AUTOMATION_UNSUPPORTED = 3;
+    // The device or the Matter bundle refused the command, or did not answer.
+    AUTOMATION_FAILED = 4;
+}
+
+// An action that did not happen.
+message AutomationProblem {
+    AutomationProblemKind kind = 1;
+    AutomationTarget target = 2;
+}
+
+enum AutomationSource {
+    AUTOMATION_SOURCE_UNKNOWN = 0;
+    AUTOMATION_SCENE = 1;
+    AUTOMATION_RULE = 2;
+    // The presence was set.
+    AUTOMATION_PRESENCE = 3;
+}
+
+// A line of the log.
+message AutomationEvent {
+    // Unix time; 0 while the clock is not set.
+    int64 time = 1;
+    AutomationSource source = 2;
+    // The scene or the rule, and its name then: it may be gone or changed since.
+    uint32 id = 3;
+    string name = 4 [(.sdv.vsidl.v1.variable_type_max_size) = 32];
+    // A rule's trigger.
+    AutomationTrigger trigger = 5;
+    // AUTOMATION_PRESENCE: the new one.
+    HousePresence presence = 6;
+    // A scene run for one room: its name.
+    string room = 7 [(.sdv.vsidl.v1.variable_type_max_size) = 32];
+    // Devices that acknowledged what they were told.
+    uint32 done = 8;
+    // The first ones, and how many there were.
+    repeated AutomationProblem problems = 9 [(.sdv.vsidl.v1.repeated_field_max_count) = 4];
+    uint32 problem_count = 10;
+    // The rule ran too often in a short time and rests: nothing was done.
+    bool paused = 11;
+}

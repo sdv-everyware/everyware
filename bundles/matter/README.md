@@ -46,6 +46,13 @@ device"), and every `MatterDevices` carries it in `MatterEndpoint.room`. Matter 
 own on a device either. A screen groups the devices by it; a device without a room goes where the
 screen's own word for its kind of device puts it.
 
+## Who may ask
+
+Two bundles call `MatterService`: the dashboard bundle for the screen, and the automations bundle
+for its scenes and routines. The authz policy names the service, not its methods, so the bundle
+looks at the caller's SDV identity itself: `Pair`, `Rename` and `SetRoom` are answered only to the
+dashboard bundle, the devices' commands to both.
+
 ## Clusters without a generated client
 
 rs-matter generates no client for Window Covering and Boolean State. The controller reads and

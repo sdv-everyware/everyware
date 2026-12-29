@@ -25,6 +25,7 @@ pub enum ScreenCommand {
     Matter(Vec<u8>),
     Settings(Vec<u8>),
     Calendar(Vec<u8>),
+    Automations(Vec<u8>),
 }
 
 /// The panel's end while it is there, and this bundle's command sink.
@@ -147,6 +148,14 @@ impl Screen {
         self.publish("calendar result", result, |link, bytes| link.publishCalendarResult(command, event_id, bytes));
     }
 
+    pub fn publish_automations<M: Message>(&self, automations: &M) {
+        self.publish("automations", automations, |link, bytes| link.publishAutomations(bytes));
+    }
+
+    pub fn publish_automations_result<M: Message>(&self, command: &str, id: u32, result: &M) {
+        self.publish("automations result", result, |link, bytes| link.publishAutomationsResult(command, id as i32, bytes));
+    }
+
     /// One call to the panel; dropped while it is not linked (connect sends the last values).
     fn publish<M: Message>(&self, what: &str, message: &M, call: impl FnOnce(&Strong<dyn IScreenLink>, &[u8]) -> binder::Result<()>) {
         // Only to a panel that took the sink: it takes a value on the same caller check, and
@@ -200,6 +209,11 @@ impl ICommandSink for Sink {
 
     fn onCalendarCommand(&self, command: &[u8]) -> binder::Result<()> {
         let _ = self.commands.send(ScreenCommand::Calendar(command.to_vec()));
+        Ok(())
+    }
+
+    fn onAutomationsCommand(&self, command: &[u8]) -> binder::Result<()> {
+        let _ = self.commands.send(ScreenCommand::Automations(command.to_vec()));
         Ok(())
     }
 }

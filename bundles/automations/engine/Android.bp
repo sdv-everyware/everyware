@@ -1,0 +1,56 @@
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// The rules of the automations bundle without SDV: src/lib.rs. Its test runs on the host with a
+// clock of its own.
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+rust_defaults {
+    name: "everyware_automations_engine_defaults",
+    crate_name: "everyware_automations_engine",
+    srcs: ["src/lib.rs"],
+    rustlibs: [
+        "liblog_rust",
+        "libprotobuf",
+        // the scenes, rules, devices and commands are the catalog's messages
+        "libeveryware_catalog",
+        // what is kept (libs/bundle-store), where the sun goes down (libs/house)
+        "libeveryware_bundle_store",
+        "libeveryware_house",
+    ],
+}
+
+rust_library {
+    name: "libeveryware_automations_engine",
+    defaults: ["everyware_automations_engine_defaults"],
+    host_supported: true,
+    // the automations bundle is a /product APEX
+    product_available: true,
+    apex_available: [
+        "//apex_available:platform",
+        "//apex_available:anyapex",
+    ],
+    arch: {
+        riscv64: {
+            enabled: false,
+        },
+    },
+}
+
+rust_test_host {
+    name: "everyware_automations_engine_test",
+    defaults: ["everyware_automations_engine_defaults"],
+    test_suites: ["general-tests"],
+}

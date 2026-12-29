@@ -53,11 +53,12 @@ the device sheet `#device` (`#device-content`, sheet-patch.js), the panel `#pane
 | Wi-Fi indicator, Wi-Fi sheet | Wi-Fi (`bundles/wifi`) | `wifi-networks`, `wifi-state` | `WifiService`: `Scan`, `Connect`, `Forget`, `Disconnect` |
 | Outdoor 18° · Partly cloudy | Weather | `weather` | |
 | Agenda (right column) | Calendar (`bundles/calendar`) | `agenda` | `CalendarService`: `Respond`, `Delete` (with write access) |
+| Scenes, routines, Recent activity, presence | Automations (`bundles/automations`) | `automations` | `AutomationsService`: `RunScene`, `SetPresence`, `SetRuleEnabled`, `CreateRule`, `UpdateRule`, `DeleteRule` |
 | Clock | system | | |
 
-A scene shows the architecture best: "Good morning" calls Scenes, Scenes calls Lights and
-Climate (on the other device), every tile updates from its own topic and the event appears in
-Recent activity. The screen never wires one tile to another.
+A scene shows the architecture best: a tap on "Good morning" calls Automations,
+Automations calls Matter for every device, every tile updates from its own topic and the event
+appears in Recent activity. The screen never wires one tile to another.
 
 ## Where the device data comes from
 

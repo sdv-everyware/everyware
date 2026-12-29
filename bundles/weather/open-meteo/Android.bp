@@ -12,6 +12,8 @@ rust_defaults {
     rustlibs: [
         "liblog_rust",
         "libserde_json",
+        // the place the weather is for (libs/house)
+        "libeveryware_house",
         // HTTPS (libs/https): hyper over tokio-openssl over BoringSSL
         "libeveryware_https",
     ],

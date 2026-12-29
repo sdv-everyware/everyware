@@ -66,16 +66,34 @@ impl Store {
         self.replace(name, &bytes, None)
     }
 
-    /// The bytes in `name`, when there is such a file of at most `max` bytes.
+    /// The bytes in `name`, when there is such a file of at most `max` bytes. A file that cannot
+    /// be read counts as none: for a file whose loss matters use `try_read`.
     pub fn read(&self, name: &str, max: usize) -> Option<Vec<u8>> {
-        let file = fs::File::open(self.dir.join(name)).ok()?;
+        self.try_read(name, max).unwrap_or_else(|err| {
+            log::warn!("{}: {err}", self.dir.join(name).display());
+            None
+        })
+    }
+
+    /// The bytes in `name`; None: there is no such file. An error is a file that is there and
+    /// cannot be read now, `InvalidData` one over `max` bytes: neither is a first start.
+    pub fn try_read(&self, name: &str, max: usize) -> io::Result<Option<Vec<u8>>> {
+        let file = match fs::File::open(self.dir.join(name)) {
+            Ok(file) => file,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(err) => return Err(err),
+        };
         let mut bytes = Vec::new();
-        file.take(max as u64 + 1).read_to_end(&mut bytes).ok()?;
+        file.take(max as u64 + 1).read_to_end(&mut bytes)?;
         if bytes.len() > max {
-            log::warn!("{}: over {max} bytes", self.dir.join(name).display());
-            return None;
+            return Err(io::Error::new(io::ErrorKind::InvalidData, format!("over {max} bytes")));
         }
-        Some(bytes)
+        Ok(Some(bytes))
+    }
+
+    /// The file `name` under the name `to`, in place of what was there.
+    pub fn set_aside(&self, name: &str, to: &str) -> io::Result<()> {
+        fs::rename(self.dir.join(name), self.dir.join(to))
     }
 
     /// `bytes` into `name`, in place of what was there, readable and writable by the bundle's
@@ -152,6 +170,23 @@ mod tests {
         s.remove("secret").unwrap();
         s.remove("secret").unwrap();
         assert!(s.read("secret", 64).is_none());
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_not_a_missing_one() {
+        let s = store("unreadable");
+        assert_eq!(s.try_read("a", 4).unwrap(), None);
+        s.save_private("a", b"12345").unwrap();
+        assert_eq!(s.try_read("a", 5).unwrap().unwrap(), b"12345");
+        assert_eq!(s.try_read("a", 4).unwrap_err().kind(), io::ErrorKind::InvalidData);
+        // a directory opens and cannot be read, for root too
+        fs::create_dir(s.dir.join("b")).unwrap();
+        assert!(s.try_read("b", 4).is_err() && s.read("b", 4).is_none());
+        // a link to itself does not open
+        std::os::unix::fs::symlink("c", s.dir.join("c")).unwrap();
+        assert!(s.try_read("c", 4).is_err());
+        s.set_aside("a", "a.bad").unwrap();
+        assert_eq!((s.try_read("a", 5).unwrap(), s.read("a.bad", 5).unwrap()), (None, b"12345".to_vec()));
     }
 
     #[test]

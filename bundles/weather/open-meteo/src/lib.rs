@@ -3,25 +3,13 @@
 //!
 //! HTTPS with hyper over tokio-openssl over BoringSSL, the stack SDV uses for SDV-RPC.
 
+use everyware_house::Location;
 use std::error::Error;
 use std::fmt;
 
 const HOST: &str = "api.open-meteo.com";
 /// The forecast is a few kilobytes.
 const MAX_BODY: usize = 256 * 1024;
-
-/// Where to ask for the weather.
-pub struct Location {
-    /// The place, as the dashboard shows it.
-    pub name: &'static str,
-    /// Degrees north.
-    pub latitude: f64,
-    /// Degrees east.
-    pub longitude: f64,
-}
-
-/// Berlin; one fixed location until the house has a settings store.
-pub const BERLIN: Location = Location { name: "Berlin", latitude: 52.52, longitude: 13.40 };
 
 /// The current weather at a location and the next 24 hours.
 #[derive(Debug, Clone, PartialEq)]
